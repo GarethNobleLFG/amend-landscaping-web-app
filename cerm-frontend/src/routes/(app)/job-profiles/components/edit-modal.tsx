@@ -1,10 +1,11 @@
-import { component$, type Signal, type PropFunction, $, useVisibleTask$, useSignal } from "@builder.io/qwik";
+import { component$, type Signal, type PropFunction, $, useSignal } from "@builder.io/qwik";
 import type { JobProfile } from "../../../../hooks/job-profile-handling";
 import { IconX } from "../../../../components/ui/icons";
 import { formatPhoneNumber } from "../../../../utils/formatters";
 import { useNotification } from "~/components/ui/notification-toast";
 import { parseServices } from "~/utils/service-utils";
 import { ServicesChecklist } from "~/components/ui/services-checklist";
+import { AutoResizeTextarea } from "~/components/ui/auto-resize-textarea";
 
 export interface ServiceItem {
     id: number;
@@ -30,21 +31,6 @@ export const EditModal = component$<EditModalProps>(({ formData, availableServic
 
     const handleServicesChange = $((updated: Record<string, boolean>) => {
         formData.value = { ...formData.value, services_requested: { ...updated } };
-    });
-
-    const autoResizeTextarea = $((el: HTMLTextAreaElement) => {
-        if (!el) return;
-        el.style.height = "auto";
-        el.style.height = `${el.scrollHeight}px`;
-    });
-
-    useVisibleTask$(({ track }) => {
-        track(() => formData.value);
-        const textareas = document.querySelectorAll<HTMLTextAreaElement>("textarea.auto-expand");
-        textareas.forEach((ta) => {
-            ta.style.height = "auto";
-            ta.style.height = `${ta.scrollHeight}px`;
-        });
     });
 
     const notify = useNotification();
@@ -252,22 +238,18 @@ export const EditModal = component$<EditModalProps>(({ formData, availableServic
                 </div>
 
                 {/* Scratch Notes Section */}
-                <div class="flex flex-col gap-4 mb-8">
-                    <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/60">
-                        <label class="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
-                            Scratch Notes (Not Visible to Staff)
-                        </label>
-                        <textarea
-                            value={formData.value.admin_notes || ""}
-                            placeholder="Add internal notes about this client/property..."
-                            onInput$={(e) => {
-                                const target = e.target as HTMLTextAreaElement;
-                                formData.value = { ...formData.value, admin_notes: target.value };
-                                autoResizeTextarea(target);
-                            }}
-                            class="auto-expand w-full px-3 py-2 bg-white rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 resize-none overflow-hidden min-h-[80px]"
-                        />
-                    </div>
+                <div class="mb-8">
+                    <AutoResizeTextarea
+                        id="edit-admin-scratch-notes"
+                        label="Scratch Notes (Not Visible to Staff)"
+                        value={formData.value.admin_notes || ""}
+                        rows={3}
+                        minHeight={88}
+                        placeholder="Add internal notes about this client/property..."
+                        onValueChange$={(val) => {
+                            formData.value = { ...formData.value, admin_notes: val };
+                        }}
+                    />
                 </div>
 
                 {/* Footer Actions */}
