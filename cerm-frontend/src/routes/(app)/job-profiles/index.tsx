@@ -10,6 +10,7 @@ import {
   type PaginatedApprovedJobProfilesResponse,
 } from "../../../hooks/job-profile-handling";
 import { useAmendServices } from "../../../hooks/amend-api-handling";
+import { useNotification } from "~/components/ui/notification-toast";
 import { JobCard } from "./components/job-card";
 import { ViewModal } from "./components/view-modal";
 import { EditModal } from "./components/edit-modal";
@@ -33,6 +34,7 @@ export default component$(() => {
   const createAction = useCreateJobProfile();
   const updateAction = useUpdateJobProfile();
   const deleteAction = useDeleteJobProfile();
+  const notify = useNotification();
 
   const selectedProfile = useSignal<JobProfile | null>(null);
   const activeModal = useSignal<"view" | "edit" | "delete" | "create" | null>(null);
@@ -163,12 +165,27 @@ export default component$(() => {
 
   const handleDeleteConfirm = $(async () => {
     if (!selectedProfile.value?.id) return;
-    const res = await deleteAction.submit({ id: selectedProfile.value.id });
-    if (res.status === 200 || res.value?.success) {
-      closeModal();
-      if (searchQuery.value.trim()) {
-        await runSearch(searchQuery.value, activeTab.value, searchLimit.value, searchOffset.value);
+
+    const profileId = selectedProfile.value.id;
+
+    notify.loading("Deleting customer profile...");
+    closeModal();
+
+    try {
+      const res = await deleteAction.submit({ id: profileId });
+      const isOk = res?.status === 200 || res?.value?.success;
+
+      if (isOk) {
+        notify.success("Customer profile deleted successfully!");
+        if (searchQuery.value.trim()) {
+          await runSearch(searchQuery.value, activeTab.value, searchLimit.value, searchOffset.value);
+        }
+      } else {
+        notify.error(res?.value?.message || "Failed to delete customer profile.");
       }
+    } catch (err) {
+      console.error(err);
+      notify.error("An unexpected error occurred while deleting the profile.");
     }
   });
 

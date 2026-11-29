@@ -5,6 +5,7 @@ interface DeleteModalProps {
   profile: JobProfile;
   customMessage?: Signal<string>;
   text?: string;
+  showDenialMessageStep?: boolean;
   onClose$: PropFunction<() => void>;
   onConfirm$: PropFunction<() => void>;
 }
@@ -13,6 +14,7 @@ export const DeleteModal = component$<DeleteModalProps>(({
   profile,
   customMessage,
   text = "Delete Profile",
+  showDenialMessageStep = false,
   onClose$,
   onConfirm$,
 }) => {
@@ -29,8 +31,12 @@ export const DeleteModal = component$<DeleteModalProps>(({
       customMessage.value = localCustomMessage.value;
     }
 
+    // Trigger confirmation action and close modal immediately
+    const confirmPromise = onConfirm$();
+    onClose$();
+
     try {
-      await onConfirm$();
+      await confirmPromise;
     } finally {
       isSubmitting.value = false;
     }
@@ -39,7 +45,7 @@ export const DeleteModal = component$<DeleteModalProps>(({
   return (
     <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
       <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 relative">
-        {step.value === "confirm" ? (
+        {!showDenialMessageStep || step.value === "confirm" ? (
           <>
             <h3 class="text-lg font-bold text-gray-900 mb-2">{text}</h3>
             <p class="text-sm text-gray-600 mb-6">
@@ -50,17 +56,29 @@ export const DeleteModal = component$<DeleteModalProps>(({
               <button
                 type="button"
                 onClick$={onClose$}
-                class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-gray-700 text-sm font-semibold rounded-xl transition-colors"
+                disabled={isSubmitting.value}
+                class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-gray-700 text-sm font-semibold rounded-xl transition-colors disabled:opacity-50"
               >
                 Cancel
               </button>
-              <button
-                type="button"
-                onClick$={() => (step.value = "message")}
-                class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-colors"
-              >
-                Next: Add Denial Message
-              </button>
+              {showDenialMessageStep ? (
+                <button
+                  type="button"
+                  onClick$={() => (step.value = "message")}
+                  class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-colors"
+                >
+                  Next: Add Denial Message
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick$={handleConfirm$}
+                  disabled={isSubmitting.value}
+                  class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-colors disabled:opacity-50"
+                >
+                  {isSubmitting.value ? "Deleting..." : "Delete"}
+                </button>
+              )}
             </div>
           </>
         ) : (

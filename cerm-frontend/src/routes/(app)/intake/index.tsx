@@ -7,6 +7,7 @@ import {
 } from "../../../hooks/job-profile-handling";
 import { useAmendServices } from "../../../hooks/amend-api-handling";
 import { useApproveJob, useDenyJob } from "../../../hooks/email-services";
+import { useNotification } from "~/components/ui/notification-toast";
 import { IntakeCard } from "./components/intake-card";
 import { DescriptionModal } from "./components/description-modal";
 import { ApproveModal } from "./components/approve-modal";
@@ -21,6 +22,7 @@ export default component$(() => {
   const deleteAction = useDeleteJobProfile();
   const approveEmailAction = useApproveJob();
   const denyEmailAction = useDenyJob();
+  const notify = useNotification();
 
   const selectedProfile = useSignal<JobProfile | null>(null);
   const activeModal = useSignal<"approve" | "deny" | null>(null);
@@ -84,16 +86,32 @@ export default component$(() => {
   const handleDenyConfirm = $(async () => {
     if (!selectedProfile.value?.id) return;
 
-    // 1. Trigger the denial email
-    await denyEmailAction.submit({
-      jobProfile: selectedProfile.value,
-      customMessage: customMessage.value,
-    });
+    // Capture current values before closing the modal resets the signals
+    const profileToDeny = { ...selectedProfile.value };
+    const messageToSend = customMessage.value;
 
-    // 2. Delete the profile
-    const res = await deleteAction.submit({ id: selectedProfile.value.id });
-    if (res.status === 200 || res.value?.success) {
-      closeModal();
+    notify.loading("Denying and removing intake request...");
+    closeModal();
+
+    try {
+      // 1. Trigger the denial email
+      await denyEmailAction.submit({
+        jobProfile: profileToDeny,
+        customMessage: messageToSend,
+      });
+
+      // 2. Delete the profile
+      const res = await deleteAction.submit({ id: profileToDeny.id });
+      const isOk = res?.status === 200 || res?.value?.success;
+
+      if (isOk) {
+        notify.success("Intake request denied and deleted.");
+      } else {
+        notify.error(res?.value?.message || "Failed to delete intake profile.");
+      }
+    } catch (err) {
+      console.error(err);
+      notify.error("An unexpected error occurred while denying the request.");
     }
   });
 
@@ -193,6 +211,7 @@ export default component$(() => {
           text="Deny & Delete Intake Request"
           onClose$={closeModal}
           onConfirm$={handleDenyConfirm}
+          showDenialMessageStep={true}
         />
       )}
     </div>
