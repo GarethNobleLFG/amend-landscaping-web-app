@@ -90,16 +90,25 @@ export const DailyJobsCard = component$<DailyJobsCardProps>(({ job, isTeamLead =
 
   const handleStartJob$ = $(async (e: Event) => {
     e.stopPropagation();
-    if (!job.id || !job.job_profile_id || !job.scheduled_day || isSubmitting.value) return;
+    if (isSubmitting.value) return;
 
-    const cleanDay = job.scheduled_day.split("T")[0];
+    if (!job.id || !job.scheduled_day) {
+      console.warn("Missing required job fields to start job:", {
+        id: job.id,
+        scheduled_day: job.scheduled_day,
+      });
+      return;
+    }
+
+    const dayStr = job.scheduled_day;
+    const cleanDay = dayStr.split("T")[0];
     const nowIso = new Date().toISOString();
 
     isSubmitting.value = true;
     try {
       const res = await updateJobAction.submit({
         id: Number(job.id),
-        job_profile_id: Number(job.job_profile_id),
+        job_profile_id: job.job_profile_id != null ? Number(job.job_profile_id) : null,
         team_id: job.team_id ? Number(job.team_id) : null,
         scheduled_day: cleanDay,
         start_time: nowIso,
@@ -111,6 +120,8 @@ export const DailyJobsCard = component$<DailyJobsCardProps>(({ job, isTeamLead =
       if (res.status === 200 || res.value?.success) {
         localStartTime.value = nowIso;
       }
+    } catch (err) {
+      console.error("Error starting job:", err);
     } finally {
       isSubmitting.value = false;
     }
@@ -122,14 +133,15 @@ export const DailyJobsCard = component$<DailyJobsCardProps>(({ job, isTeamLead =
   });
 
   const handleConfirmCompletion$ = $(async (notes: string) => {
-    if (!job.id || !job.job_profile_id || !job.scheduled_day) return false;
+    if (!job.id || !job.scheduled_day) return false;
 
-    const cleanDay = job.scheduled_day.split("T")[0];
+    const dayStr = job.scheduled_day;
+    const cleanDay = dayStr.split("T")[0];
     const nowIso = new Date().toISOString();
 
     const res = await updateJobAction.submit({
       id: Number(job.id),
-      job_profile_id: Number(job.job_profile_id),
+      job_profile_id: job.job_profile_id != null ? Number(job.job_profile_id) : null,
       team_id: job.team_id ? Number(job.team_id) : null,
       scheduled_day: cleanDay,
       start_time: localStartTime.value ?? nowIso,
