@@ -17,7 +17,6 @@ type Job struct {
 	ScheduledDay           time.Time       `json:"scheduled_day" db:"scheduled_day"`
 	StartTime              *time.Time      `json:"start_time,omitempty" db:"start_time"`
 	EndTime                *time.Time      `json:"end_time,omitempty" db:"end_time"`
-	Completed              bool            `json:"completed" db:"completed"`
 	Notes                  *string         `json:"notes,omitempty" db:"notes"`
 	CustomerSubmittedNotes *string         `json:"customer_submitted_notes,omitempty" db:"customer_submitted_notes"`
 	CompletedNotes         *string         `json:"completed_notes,omitempty" db:"completed_notes"`
