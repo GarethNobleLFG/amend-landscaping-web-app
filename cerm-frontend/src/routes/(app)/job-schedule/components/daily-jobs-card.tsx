@@ -1,5 +1,5 @@
 import { component$, useSignal, $ } from "@builder.io/qwik";
-import { useUpdateJob } from "~/hooks/job-handling";
+import { useSetStartTime, useSetEndTime } from "~/hooks/job-handling";
 import { useNotification } from "~/components/ui/notification-toast";
 import { CardHeader } from "./card-header";
 import { CardDetails } from "./card-details";
@@ -35,33 +35,6 @@ export interface DailyJobsCardProps {
   isTeamLead?: boolean;
 }
 
-function buildPayload(
-  job: JobRecord,
-  fields: {
-    start_time?: string | null;
-    end_time?: string | null;
-    completed_notes?: string | null;
-  }
-) {
-  return {
-    id: Number(job.id),
-    job_profile_id: job.job_profile_id ?? null,
-    team_id: job.team_id ?? null,
-    name: job.name ?? null,
-    email: job.email ?? null,
-    phone_number: job.phone_number ?? null,
-    address: job.address ?? null,
-    job_payout: job.job_payout ?? null,
-    scheduled_day: String(job.scheduled_day).split("T")[0],
-    start_time: fields.start_time !== undefined ? fields.start_time : (job.start_time ?? null),
-    end_time: fields.end_time !== undefined ? fields.end_time : (job.end_time ?? null),
-    notes: job.notes ?? null,
-    customer_submitted_notes: job.customer_submitted_notes ?? null,
-    completed_notes: fields.completed_notes ?? job.completed_notes ?? null,
-    services_requested: job.services_requested ?? null,
-  };
-}
-
 export const DailyJobsCard = component$<DailyJobsCardProps>(({ job, isTeamLead = false }) => {
   const isExpanded = useSignal(false);
   const copied = useSignal(false);
@@ -72,7 +45,8 @@ export const DailyJobsCard = component$<DailyJobsCardProps>(({ job, isTeamLead =
   const localEndTime = useSignal<string | null>(job.end_time ?? null);
   const localCompletedNotes = useSignal<string | null>(job.completed_notes ?? null);
 
-  const updateJobAction = useUpdateJob();
+  const setStartTimeAction = useSetStartTime();
+  const setEndTimeAction = useSetEndTime();
   const notify = useNotification();
 
   const isCommercial = Boolean(job.is_commercial);
@@ -119,12 +93,8 @@ export const DailyJobsCard = component$<DailyJobsCardProps>(({ job, isTeamLead =
     e.stopPropagation();
     if (isSubmitting.value) return;
 
-    if (!job.id || !job.scheduled_day) {
-      console.warn("Missing required job fields to start job:", {
-        id: job.id,
-        scheduled_day: job.scheduled_day,
-      });
-      notify.error("Cannot start job: missing required job details.");
+    if (!job.id) {
+      notify.error("Cannot start job: missing job ID.");
       return;
     }
 
@@ -133,15 +103,13 @@ export const DailyJobsCard = component$<DailyJobsCardProps>(({ job, isTeamLead =
     isSubmitting.value = true;
     notify.loading("Starting job...");
     try {
-      const res = await updateJobAction.submit(
-        buildPayload(job, {
-          start_time: now,
-          end_time: null,
-        })
-      );
+      const res = await setStartTimeAction.submit({
+        id: Number(job.id),
+        start_time: now,
+      });
 
       if (res.status === 200 || res.value?.success) {
-        localStartTime.value = now;
+        localStartTime.value = res.value?.start_time ?? now;
         localEndTime.value = null;
         notify.success("Job started!");
       } else {
@@ -161,25 +129,24 @@ export const DailyJobsCard = component$<DailyJobsCardProps>(({ job, isTeamLead =
   });
 
   const handleConfirmCompletion$ = $(async (notes: string) => {
-    if (!job.id || !job.scheduled_day) return false;
+    if (!job.id) return false;
 
     const now = new Date().toISOString();
     const trimmedNotes = notes.trim() || null;
 
-    const res = await updateJobAction.submit(
-      buildPayload(job, {
-        start_time: localStartTime.value ?? now,
-        end_time: now,
-        completed_notes: trimmedNotes,
-      })
-    );
+    const res = await setEndTimeAction.submit({
+      id: Number(job.id),
+      end_time: now,
+      completed_notes: trimmedNotes,
+    });
 
     const isOk = res.status === 200 || res.value?.success;
     if (isOk) {
+      const resolvedEndTime = res.value?.end_time ?? now;
       if (!localStartTime.value) {
-        localStartTime.value = now;
+        localStartTime.value = resolvedEndTime;
       }
-      localEndTime.value = now;
+      localEndTime.value = resolvedEndTime;
       localCompletedNotes.value = trimmedNotes;
       return true;
     }

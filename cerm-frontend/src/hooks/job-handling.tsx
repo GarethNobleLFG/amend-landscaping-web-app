@@ -246,6 +246,75 @@ export const useUpdateJob = globalAction$(
   })
 );
 
+export const useSetStartTime = globalAction$(
+  async (data, { fail, cookie }) => {
+    const token = cookie.get("cerm_token");
+    if (!token) return fail(401, { message: "Unauthorized" });
+
+    const { id, ...payload } = data;
+
+    try {
+      const res = await fetch(`${API_BASE}/api/jobs/admin/${id}/start`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token.value}`,
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const json = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        return fail(res.status, { message: json.error ?? json.message ?? "Failed to set job start time" });
+      }
+
+      return { success: true, start_time: json.start_time };
+    } catch {
+      return fail(500, { message: "Network error. Please try again." });
+    }
+  },
+  zod$({
+    id: z.coerce.number(),
+    start_time: z.string().optional().nullable(),
+  })
+);
+
+export const useSetEndTime = globalAction$(
+  async (data, { fail, cookie }) => {
+    const token = cookie.get("cerm_token");
+    if (!token) return fail(401, { message: "Unauthorized" });
+
+    const { id, ...payload } = data;
+
+    try {
+      const res = await fetch(`${API_BASE}/api/jobs/admin/${id}/complete`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token.value}`,
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const json = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        return fail(res.status, { message: json.error ?? json.message ?? "Failed to set job end time" });
+      }
+
+      return { success: true, end_time: json.end_time };
+    } catch {
+      return fail(500, { message: "Network error. Please try again." });
+    }
+  },
+  zod$({
+    id: z.coerce.number(),
+    end_time: z.string().optional().nullable(),
+    completed_notes: z.string().optional().nullable(),
+  })
+);
+
 export const useDeleteJob = globalAction$(
   async (data, { fail, cookie }) => {
     const token = cookie.get("cerm_token");

@@ -45,6 +45,15 @@ type updateJobRequest struct {
 	ServicesRequested      json.RawMessage `json:"services_requested" form:"services_requested"`
 }
 
+type setStartTimeRequest struct {
+	StartTime *string `json:"start_time" form:"start_time"` // Expected format: RFC3339
+}
+
+type setEndTimeRequest struct {
+	EndTime        *string `json:"end_time" form:"end_time"` // Expected format: RFC3339
+	CompletedNotes *string `json:"completed_notes" form:"completed_notes"`
+}
+
 // POST /api/jobs
 func (h *JobHandler) Create(c *fiber.Ctx) error {
 	var req createJobRequest
@@ -251,6 +260,74 @@ func (h *JobHandler) Update(c *fiber.Ctx) error {
 	}
 
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{"success": true})
+}
+
+// POST /api/jobs/:id/start
+func (h *JobHandler) SetStartTime(c *fiber.Ctx) error {
+	idParam := c.Params("id")
+	id, err := strconv.ParseInt(idParam, 10, 64)
+	if err != nil || id <= 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid job ID"})
+	}
+
+	var req setStartTimeRequest
+	if len(c.Body()) > 0 {
+		if err := c.BodyParser(&req); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid request body"})
+		}
+	}
+
+	startTime := time.Now().UTC()
+	if req.StartTime != nil && *req.StartTime != "" {
+		parsedStart, err := time.Parse(time.RFC3339, *req.StartTime)
+		if err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid start time format. Use RFC3339"})
+		}
+		startTime = parsedStart
+	}
+
+	if err := h.service.SetStartTime(c.UserContext(), id, startTime); err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
+	}
+
+	return c.Status(fiber.StatusOK).JSON(fiber.Map{
+		"success":    true,
+		"start_time": startTime.Format(time.RFC3339),
+	})
+}
+
+// POST /api/jobs/:id/complete
+func (h *JobHandler) SetEndTime(c *fiber.Ctx) error {
+	idParam := c.Params("id")
+	id, err := strconv.ParseInt(idParam, 10, 64)
+	if err != nil || id <= 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid job ID"})
+	}
+
+	var req setEndTimeRequest
+	if len(c.Body()) > 0 {
+		if err := c.BodyParser(&req); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid request body"})
+		}
+	}
+
+	endTime := time.Now().UTC()
+	if req.EndTime != nil && *req.EndTime != "" {
+		parsedEnd, err := time.Parse(time.RFC3339, *req.EndTime)
+		if err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid end time format. Use RFC3339"})
+		}
+		endTime = parsedEnd
+	}
+
+	if err := h.service.SetEndTime(c.UserContext(), id, endTime, req.CompletedNotes); err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
+	}
+
+	return c.Status(fiber.StatusOK).JSON(fiber.Map{
+		"success":  true,
+		"end_time": endTime.Format(time.RFC3339),
+	})
 }
 
 // DELETE /api/jobs/:id

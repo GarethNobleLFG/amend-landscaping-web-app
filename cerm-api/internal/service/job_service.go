@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"cerm-api/internal/model"
@@ -18,6 +19,8 @@ type JobService interface {
 	GetByMonthAndYear(ctx context.Context, month int, year int) ([]repository.JobWithProfile, error)
 	GetByWeekAndTeam(ctx context.Context, teamID int64, startDate time.Time, endDate time.Time) ([]repository.JobWithProfile, error)
 	UpdateJob(ctx context.Context, id int64, teamID *int64, name *string, email *string, phoneNumber *string, address *string, jobPayout *float64, scheduledDay time.Time, startTime *time.Time, endTime *time.Time, notes *string, customerSubmittedNotes *string, completedNotes *string, servicesRequested json.RawMessage) error
+	SetStartTime(ctx context.Context, id int64, startTime time.Time) error
+	SetEndTime(ctx context.Context, id int64, endTime time.Time, completedNotes *string) error
 	DeleteJob(ctx context.Context, id int64) error
 }
 
@@ -190,6 +193,50 @@ func (s *jobService) UpdateJob(ctx context.Context, id int64, teamID *int64, nam
 	err := s.jobRepo.Update(ctx, job)
 	if err != nil {
 		return fmt.Errorf("service failed to update job: %w", err)
+	}
+
+	return nil
+}
+
+// SetStartTime records when a job starts and clears end_time so it is not marked completed
+func (s *jobService) SetStartTime(ctx context.Context, id int64, startTime time.Time) error {
+	if id <= 0 {
+		return fmt.Errorf("invalid job ID")
+	}
+
+	ts := startTime
+	if ts.IsZero() {
+		ts = time.Now().UTC()
+	}
+
+	if err := s.jobRepo.SetStartTime(ctx, id, ts); err != nil {
+		return fmt.Errorf("service failed to set job start time: %w", err)
+	}
+
+	return nil
+}
+
+// SetEndTime records when a job ends (marking it completed via non-null end_time) and saves optional completion notes
+func (s *jobService) SetEndTime(ctx context.Context, id int64, endTime time.Time, completedNotes *string) error {
+	if id <= 0 {
+		return fmt.Errorf("invalid job ID")
+	}
+
+	ts := endTime
+	if ts.IsZero() {
+		ts = time.Now().UTC()
+	}
+
+	var normalizedNotes *string
+	if completedNotes != nil {
+		trimmed := strings.TrimSpace(*completedNotes)
+		if trimmed != "" {
+			normalizedNotes = &trimmed
+		}
+	}
+
+	if err := s.jobRepo.SetEndTime(ctx, id, ts, normalizedNotes); err != nil {
+		return fmt.Errorf("service failed to set job end time: %w", err)
 	}
 
 	return nil

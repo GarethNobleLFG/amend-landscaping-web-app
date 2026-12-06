@@ -17,6 +17,8 @@ type JobRepository interface {
 	GetByMonthAndYear(ctx context.Context, month int, year int) ([]JobWithProfile, error)
 	GetByWeekAndTeam(ctx context.Context, teamID int64, startDate time.Time, endDate time.Time) ([]JobWithProfile, error)
 	Update(ctx context.Context, job *model.Job) error
+	SetStartTime(ctx context.Context, id int64, startTime time.Time) error
+	SetEndTime(ctx context.Context, id int64, endTime time.Time, completedNotes *string) error
 	Delete(ctx context.Context, id int64) error
 }
 
@@ -281,6 +283,57 @@ func (r *jobRepo) Update(ctx context.Context, job *model.Job) error {
 
 	if rowsAffected == 0 {
 		return fmt.Errorf("job not found for update")
+	}
+
+	return nil
+}
+
+// SetStartTime sets start_time and clears end_time to mark a job as started
+func (r *jobRepo) SetStartTime(ctx context.Context, id int64, startTime time.Time) error {
+	query := `
+		UPDATE jobs
+		SET start_time = $1,
+		    end_time = NULL
+		WHERE id = $2
+	`
+	result, err := r.db.ExecContext(ctx, query, startTime, id)
+	if err != nil {
+		return fmt.Errorf("failed to set job start time: %w", err)
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to check rows affected: %w", err)
+	}
+
+	if rowsAffected == 0 {
+		return fmt.Errorf("job not found for start time update")
+	}
+
+	return nil
+}
+
+// SetEndTime sets end_time (and optional completed_notes) to mark a job as completed
+func (r *jobRepo) SetEndTime(ctx context.Context, id int64, endTime time.Time, completedNotes *string) error {
+	query := `
+		UPDATE jobs
+		SET start_time = COALESCE(start_time, $1),
+		    end_time = $1,
+		    completed_notes = $2
+		WHERE id = $3
+	`
+	result, err := r.db.ExecContext(ctx, query, endTime, completedNotes, id)
+	if err != nil {
+		return fmt.Errorf("failed to set job end time: %w", err)
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to check rows affected: %w", err)
+	}
+
+	if rowsAffected == 0 {
+		return fmt.Errorf("job not found for end time update")
 	}
 
 	return nil

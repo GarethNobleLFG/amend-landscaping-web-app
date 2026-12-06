@@ -23,6 +23,8 @@ func RegisterJobRoutes(app *fiber.App, db *sql.DB) {
 	jobs.Get("/", jobHandler.GetAll)
 	jobs.Get("/month", jobHandler.GetByMonthAndYear)
 	jobs.Get("/:id", jobHandler.GetByID)
+	jobs.Post("/:id/start", jobHandler.SetStartTime)
+	jobs.Post("/:id/complete", jobHandler.SetEndTime)
 	jobs.Delete("/:id", jobHandler.Delete)
 
 	teamJobs := app.Group("/api/jobs/team", middleware.AuthMiddleware(), middleware.RequireRole("ADMIN", "TEAM LEAD", "EMPLOYEE"))
