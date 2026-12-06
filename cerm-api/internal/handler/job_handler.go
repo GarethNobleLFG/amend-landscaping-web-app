@@ -25,7 +25,6 @@ type createJobRequest struct {
 	ScheduledDay      string          `json:"scheduled_day" form:"scheduled_day"` // Expected format: "YYYY-MM-DD"
 	StartTime         *string         `json:"start_time" form:"start_time"`       // Expected format: RFC3339
 	EndTime           *string         `json:"end_time" form:"end_time"`           // Expected format: RFC3339
-	Completed         bool            `json:"completed" form:"completed"`
 	Notes             *string         `json:"notes" form:"notes"`
 	ServicesRequested json.RawMessage `json:"services_requested" form:"services_requested"`
 }
@@ -40,7 +39,6 @@ type updateJobRequest struct {
 	ScheduledDay           string          `json:"scheduled_day" form:"scheduled_day"` // Expected format: "YYYY-MM-DD"
 	StartTime              *string         `json:"start_time" form:"start_time"`       // Expected format: RFC3339
 	EndTime                *string         `json:"end_time" form:"end_time"`           // Expected format: RFC3339
-	Completed              bool            `json:"completed" form:"completed"`
 	Notes                  *string         `json:"notes" form:"notes"`
 	CustomerSubmittedNotes *string         `json:"customer_submitted_notes" form:"customer_submitted_notes"`
 	CompletedNotes         *string         `json:"completed_notes" form:"completed_notes"`
@@ -93,7 +91,6 @@ func (h *JobHandler) Create(c *fiber.Ctx) error {
 		scheduledDay,
 		startTime,
 		endTime,
-		req.Completed,
 		req.Notes,
 		req.ServicesRequested,
 	)
@@ -244,7 +241,6 @@ func (h *JobHandler) Update(c *fiber.Ctx) error {
 		scheduledDay,
 		startTime,
 		endTime,
-		req.Completed,
 		req.Notes,
 		req.CustomerSubmittedNotes,
 		req.CompletedNotes,

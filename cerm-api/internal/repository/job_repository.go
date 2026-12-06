@@ -35,7 +35,6 @@ type JobWithProfile struct {
 	ScheduledDay           time.Time       `json:"scheduled_day"`
 	StartTime              *time.Time      `json:"start_time,omitempty"`
 	EndTime                *time.Time      `json:"end_time,omitempty"`
-	Completed              bool            `json:"completed"`
 	Notes                  *string         `json:"notes,omitempty"`
 	CustomerSubmittedNotes *string         `json:"customer_submitted_notes,omitempty"`
 	CompletedNotes         *string         `json:"completed_notes,omitempty"`
@@ -48,7 +47,7 @@ func NewJobRepository(db *sql.DB) JobRepository {
 
 const jobSelectColumns = `
 	id, team_id, name, email, phone_number, address, job_payout,
-	scheduled_day, start_time, end_time, completed, notes, customer_submitted_notes, completed_notes, services_requested
+	scheduled_day, start_time, end_time, notes, customer_submitted_notes, completed_notes, services_requested
 `
 
 type rowScanner interface {
@@ -68,7 +67,6 @@ func scanJobRow(scanner rowScanner) (JobWithProfile, error) {
 		&res.ScheduledDay,
 		&res.StartTime,
 		&res.EndTime,
-		&res.Completed,
 		&res.Notes,
 		&res.CustomerSubmittedNotes,
 		&res.CompletedNotes,
@@ -86,9 +84,9 @@ func (r *jobRepo) Create(ctx context.Context, job *model.Job) (int64, error) {
 	query := `
 		INSERT INTO jobs (
 			job_profile_id, team_id, name, email, phone_number, address, job_payout,
-			scheduled_day, start_time, end_time, completed, notes, customer_submitted_notes, services_requested
+			scheduled_day, start_time, end_time, notes, customer_submitted_notes, services_requested
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 		RETURNING id
 	`
 	var id int64
@@ -105,7 +103,6 @@ func (r *jobRepo) Create(ctx context.Context, job *model.Job) (int64, error) {
 		job.ScheduledDay,
 		job.StartTime,
 		job.EndTime,
-		job.Completed,
 		job.Notes,
 		job.CustomerSubmittedNotes,
 		job.ServicesRequested,
@@ -249,12 +246,11 @@ func (r *jobRepo) Update(ctx context.Context, job *model.Job) error {
 		    scheduled_day = $7,
 		    start_time = $8,
 		    end_time = $9,
-		    completed = $10,
-		    notes = $11,
-		    customer_submitted_notes = $12,
-		    completed_notes = $13,
-		    services_requested = $14
-		WHERE id = $15
+		    notes = $10,
+		    customer_submitted_notes = $11,
+		    completed_notes = $12,
+		    services_requested = $13
+		WHERE id = $14
 	`
 	result, err := r.db.ExecContext(
 		ctx,
@@ -268,7 +264,6 @@ func (r *jobRepo) Update(ctx context.Context, job *model.Job) error {
 		job.ScheduledDay,
 		job.StartTime,
 		job.EndTime,
-		job.Completed,
 		job.Notes,
 		job.CustomerSubmittedNotes,
 		job.CompletedNotes,

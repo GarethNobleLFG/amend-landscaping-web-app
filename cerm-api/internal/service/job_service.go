@@ -12,12 +12,12 @@ import (
 )
 
 type JobService interface {
-	CreateJob(ctx context.Context, jobProfileID int64, teamID *int64, jobPayout *float64, scheduledDay time.Time, startTime *time.Time, endTime *time.Time, completed bool, notes *string, servicesRequested json.RawMessage) (int64, error)
+	CreateJob(ctx context.Context, jobProfileID int64, teamID *int64, jobPayout *float64, scheduledDay time.Time, startTime *time.Time, endTime *time.Time, notes *string, servicesRequested json.RawMessage) (int64, error)
 	GetJobByID(ctx context.Context, id int64) (*repository.JobWithProfile, error)
 	GetAllJobs(ctx context.Context) ([]repository.JobWithProfile, error)
 	GetByMonthAndYear(ctx context.Context, month int, year int) ([]repository.JobWithProfile, error)
 	GetByWeekAndTeam(ctx context.Context, teamID int64, startDate time.Time, endDate time.Time) ([]repository.JobWithProfile, error)
-	UpdateJob(ctx context.Context, id int64, teamID *int64, name *string, email *string, phoneNumber *string, address *string, jobPayout *float64, scheduledDay time.Time, startTime *time.Time, endTime *time.Time, completed bool, notes *string, customerSubmittedNotes *string, completedNotes *string, servicesRequested json.RawMessage) error
+	UpdateJob(ctx context.Context, id int64, teamID *int64, name *string, email *string, phoneNumber *string, address *string, jobPayout *float64, scheduledDay time.Time, startTime *time.Time, endTime *time.Time, notes *string, customerSubmittedNotes *string, completedNotes *string, servicesRequested json.RawMessage) error
 	DeleteJob(ctx context.Context, id int64) error
 }
 
@@ -42,7 +42,6 @@ func (s *jobService) CreateJob(
 	scheduledDay time.Time,
 	startTime *time.Time,
 	endTime *time.Time,
-	completed bool,
 	notes *string,
 	servicesRequested json.RawMessage,
 ) (int64, error) {
@@ -95,7 +94,6 @@ func (s *jobService) CreateJob(
 		ScheduledDay:           scheduledDay,
 		StartTime:              startTime,
 		EndTime:                endTime,
-		Completed:              completed,
 		Notes:                  notes,
 		CustomerSubmittedNotes: customerSubmittedNotes,
 		ServicesRequested:      resolvedServices,
@@ -164,7 +162,7 @@ func (s *jobService) GetByWeekAndTeam(ctx context.Context, teamID int64, startDa
 }
 
 // UpdateJob updates an existing job record
-func (s *jobService) UpdateJob(ctx context.Context, id int64, teamID *int64, name *string, email *string, phoneNumber *string, address *string, jobPayout *float64, scheduledDay time.Time, startTime *time.Time, endTime *time.Time, completed bool, notes *string, customerSubmittedNotes *string, completedNotes *string, servicesRequested json.RawMessage) error {
+func (s *jobService) UpdateJob(ctx context.Context, id int64, teamID *int64, name *string, email *string, phoneNumber *string, address *string, jobPayout *float64, scheduledDay time.Time, startTime *time.Time, endTime *time.Time, notes *string, customerSubmittedNotes *string, completedNotes *string, servicesRequested json.RawMessage) error {
 	if id <= 0 {
 		return fmt.Errorf("invalid job ID")
 	}
@@ -183,7 +181,6 @@ func (s *jobService) UpdateJob(ctx context.Context, id int64, teamID *int64, nam
 		ScheduledDay:           scheduledDay,
 		StartTime:              startTime,
 		EndTime:                endTime,
-		Completed:              completed,
 		Notes:                  notes,
 		CustomerSubmittedNotes: customerSubmittedNotes,
 		CompletedNotes:         completedNotes,

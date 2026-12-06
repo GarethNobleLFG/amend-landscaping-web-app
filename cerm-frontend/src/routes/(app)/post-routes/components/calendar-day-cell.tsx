@@ -139,7 +139,7 @@ export const CalendarDayCell = component$<CalendarDayCellProps>(
               const team = job.team_id ? teamsMap.get(job.team_id) : null;
               const teamColor = team?.team_color || "#000000ff";
               const bgTint = hexToRgba(teamColor, 0.12);
-              const isCompleted = Boolean(job.completed);
+              const isCompleted = Boolean(job.end_time);
 
               return (
                 <div

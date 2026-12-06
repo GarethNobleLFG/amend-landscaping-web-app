@@ -30,7 +30,7 @@ export const ViewModal = component$<ViewModalProps>(({
   const isMarkCompleteOpen = useSignal(false);
   const notify = useNotification();
 
-  const isCompleted = Boolean(job.completed);
+  const isCompleted = Boolean(job.end_time);
   const customerName = job.name?.trim() || `Job #${job.id}`;
   const fullAddress = job.address?.trim() ? job.address : "N/A";
 

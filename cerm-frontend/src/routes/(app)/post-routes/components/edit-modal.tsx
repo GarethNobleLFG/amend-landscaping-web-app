@@ -48,7 +48,6 @@ export const EditModal = component$(({ job, availableServices = [], updateAction
         scheduled_day: scheduledDayInput.value,
         start_time: job.start_time,
         end_time: job.end_time,
-        completed: job.completed,
         notes: notesInput.value,
         completed_notes: job.completed_notes,
         services_requested: selectedServices.value,

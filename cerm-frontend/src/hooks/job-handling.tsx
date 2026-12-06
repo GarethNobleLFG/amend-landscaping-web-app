@@ -37,7 +37,6 @@ export interface Job {
   scheduled_day: string;
   start_time?: string | null;
   end_time?: string | null;
-  completed: boolean;
   notes?: string | null;
   customer_submitted_notes?: string | null;
   completed_notes?: string | null;
@@ -195,7 +194,6 @@ export const useCreateJob = globalAction$(
     scheduled_day: z.string().min(1, "Scheduled day is required"),
     start_time: z.string().optional().nullable(),
     end_time: z.string().optional().nullable(),
-    completed: z.boolean().optional().default(false),
     notes: z.string().optional().nullable(),
     services_requested: z.union([z.record(z.boolean()), z.string()]).optional().nullable(),
   })
@@ -241,7 +239,6 @@ export const useUpdateJob = globalAction$(
     scheduled_day: z.string().min(1, "Scheduled day is required"),
     start_time: z.string().optional().nullable(),
     end_time: z.string().optional().nullable(),
-    completed: z.boolean().optional().default(false),
     notes: z.string().optional().nullable(),
     customer_submitted_notes: z.string().optional().nullable(),
     completed_notes: z.string().optional().nullable(),

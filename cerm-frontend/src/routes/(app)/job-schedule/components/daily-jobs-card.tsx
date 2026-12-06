@@ -23,7 +23,6 @@ export interface JobRecord {
   scheduled_day?: string | null;
   start_time?: string | null;
   end_time?: string | null;
-  completed?: boolean | null;
   notes?: string | null;
   customer_submitted_notes?: string | null;
   completed_notes?: string | null;
@@ -41,7 +40,6 @@ function buildPayload(
   fields: {
     start_time?: string | null;
     end_time?: string | null;
-    completed?: boolean;
     completed_notes?: string | null;
   }
 ) {
@@ -55,9 +53,8 @@ function buildPayload(
     address: job.address ?? null,
     job_payout: job.job_payout ?? null,
     scheduled_day: String(job.scheduled_day).split("T")[0],
-    start_time: fields.start_time ?? job.start_time ?? null,
-    end_time: fields.end_time ?? job.end_time ?? null,
-    completed: fields.completed ?? Boolean(job.completed),
+    start_time: fields.start_time !== undefined ? fields.start_time : (job.start_time ?? null),
+    end_time: fields.end_time !== undefined ? fields.end_time : (job.end_time ?? null),
     notes: job.notes ?? null,
     customer_submitted_notes: job.customer_submitted_notes ?? null,
     completed_notes: fields.completed_notes ?? job.completed_notes ?? null,
@@ -73,15 +70,14 @@ export const DailyJobsCard = component$<DailyJobsCardProps>(({ job, isTeamLead =
 
   const localStartTime = useSignal<string | null>(job.start_time ?? null);
   const localEndTime = useSignal<string | null>(job.end_time ?? null);
-  const localCompleted = useSignal<boolean>(Boolean(job.completed));
   const localCompletedNotes = useSignal<string | null>(job.completed_notes ?? null);
 
   const updateJobAction = useUpdateJob();
   const notify = useNotification();
 
   const isCommercial = Boolean(job.is_commercial);
-  const isCompleted = localCompleted.value;
-  const isJobRunning = Boolean(localStartTime.value && !isCompleted);
+  const isCompleted = Boolean(localEndTime.value);
+  const isJobRunning = Boolean(localStartTime.value && !localEndTime.value);
 
   const getDurationString = (start?: string | null, end?: string | null) => {
     if (!start || !end) return null;
@@ -140,12 +136,13 @@ export const DailyJobsCard = component$<DailyJobsCardProps>(({ job, isTeamLead =
       const res = await updateJobAction.submit(
         buildPayload(job, {
           start_time: now,
-          completed: false,
+          end_time: null,
         })
       );
 
       if (res.status === 200 || res.value?.success) {
         localStartTime.value = now;
+        localEndTime.value = null;
         notify.success("Job started!");
       } else {
         notify.error(res.value?.message || "Failed to start job.");
@@ -173,15 +170,16 @@ export const DailyJobsCard = component$<DailyJobsCardProps>(({ job, isTeamLead =
       buildPayload(job, {
         start_time: localStartTime.value ?? now,
         end_time: now,
-        completed: true,
         completed_notes: trimmedNotes,
       })
     );
 
     const isOk = res.status === 200 || res.value?.success;
     if (isOk) {
+      if (!localStartTime.value) {
+        localStartTime.value = now;
+      }
       localEndTime.value = now;
-      localCompleted.value = true;
       localCompletedNotes.value = trimmedNotes;
       return true;
     }

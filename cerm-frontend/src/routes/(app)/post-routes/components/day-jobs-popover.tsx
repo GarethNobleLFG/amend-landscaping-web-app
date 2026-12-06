@@ -55,7 +55,7 @@ export const DayJobsPopover = component$<DayJobsPopoverProps>(({
               const hasValidService = typeof serviceType === "string" && serviceType.trim().length > 0;
               const team = job.team_id ? teamsMap.get(job.team_id) : null;
               const teamColor = team?.team_color || "#3B82F6";
-              const isCompleted = Boolean(job.completed);
+              const isCompleted = Boolean(job.end_time);
 
               return (
                 <div
