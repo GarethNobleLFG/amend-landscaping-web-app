@@ -16,7 +16,7 @@ interface EditModalProps {
 export const EditModal = component$(({ job, availableServices = [], updateAction, onClose$ }: EditModalProps) => {
   const initialDate = job.scheduled_day ? job.scheduled_day.split("T")[0] : "";
   const scheduledDayInput = useSignal(initialDate);
-  const notesInput = useSignal(job.notes || "");
+  const notesInput = useSignal(job.notes ?? "");
   const isSubmitting = useSignal(false);
   const errorMessage = useSignal("");
 
@@ -32,24 +32,25 @@ export const EditModal = component$(({ job, availableServices = [], updateAction
 
   const handleSubmit = $(async () => {
     if (isSubmitting.value) return;
+    errorMessage.value = "";
+
+    const trimmedDate = scheduledDayInput.value.trim();
+    if (!trimmedDate) {
+      errorMessage.value = "Scheduled date is required.";
+      return;
+    }
+
     isSubmitting.value = true;
     notify.loading("Updating scheduled job...");
     onClose$();
 
+    const trimmedNotes = notesInput.value.trim();
+
     try {
       const res = await updateAction.submit({
-        id: job.id,
-        team_id: job.team_id,
-        name: job.name,
-        email: job.email,
-        phone_number: job.phone_number,
-        address: job.address,
-        job_payout: job.job_payout,
-        scheduled_day: scheduledDayInput.value,
-        start_time: job.start_time,
-        end_time: job.end_time,
-        notes: notesInput.value,
-        completed_notes: job.completed_notes,
+        id: Number(job.id),
+        scheduled_day: trimmedDate,
+        notes: trimmedNotes ? trimmedNotes : null,
         services_requested: selectedServices.value,
       });
 

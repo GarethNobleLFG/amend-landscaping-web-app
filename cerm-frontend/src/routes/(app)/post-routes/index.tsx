@@ -1,6 +1,13 @@
 import { component$, useSignal, useComputed$, useTask$, $ } from "@builder.io/qwik";
 import { useLocation, useNavigate } from "@builder.io/qwik-city";
-import { useJobsByMonth, useDeleteJob, useCreateJob, useUpdateJob, type Job } from "~/hooks/job-handling";
+import {
+  useJobsByMonth,
+  useDeleteJob,
+  useCreateJob,
+  useUpdateJob,
+  useUpdateSchedule,
+  type Job,
+} from "~/hooks/job-handling";
 import { useTeams, type Team } from "~/hooks/teams-handling";
 import { searchApprovedProfilesByName } from "~/hooks/job-profile-handling";
 import { CalendarHeader } from "./components/calendar-header";
@@ -12,7 +19,15 @@ import { useAmendServices, type Service } from "~/hooks/amend-api-handling";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-export { useJobsByMonth, useTeams, useDeleteJob, useCreateJob, useUpdateJob, useAmendServices };
+export {
+  useJobsByMonth,
+  useTeams,
+  useDeleteJob,
+  useCreateJob,
+  useUpdateJob,
+  useUpdateSchedule,
+  useAmendServices,
+};
 
 export default component$(() => {
   const loc = useLocation();
@@ -22,6 +37,7 @@ export default component$(() => {
   const deleteAction = useDeleteJob();
   const createAction = useCreateJob();
   const updateAction = useUpdateJob();
+  const updateScheduleAction = useUpdateSchedule();
 
   const servicesLoader = useAmendServices();
   const availableServices: Service[] = servicesLoader.value || [];
@@ -174,7 +190,7 @@ export default component$(() => {
         <EditModal
           job={editingJob.value}
           availableServices={availableServices}
-          updateAction={updateAction}
+          updateAction={updateScheduleAction}
           onClose$={() => (editingJob.value = null)}
         />
       )}

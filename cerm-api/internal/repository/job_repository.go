@@ -17,6 +17,7 @@ type JobRepository interface {
 	GetByMonthAndYear(ctx context.Context, month int, year int) ([]JobWithProfile, error)
 	GetByWeekAndTeam(ctx context.Context, teamID int64, startDate time.Time, endDate time.Time) ([]JobWithProfile, error)
 	Update(ctx context.Context, job *model.Job) error
+	UpdateSchedule(ctx context.Context, id int64, scheduledDay time.Time, notes *string, servicesRequested json.RawMessage) error
 	SetStartTime(ctx context.Context, id int64, startTime time.Time) error
 	SetEndTime(ctx context.Context, id int64, endTime time.Time, completedNotes *string) error
 	Delete(ctx context.Context, id int64) error
@@ -283,6 +284,42 @@ func (r *jobRepo) Update(ctx context.Context, job *model.Job) error {
 
 	if rowsAffected == 0 {
 		return fmt.Errorf("job not found for update")
+	}
+
+	return nil
+}
+
+// UpdateSchedule updates scheduled_day, notes, and services_requested without altering time tracking fields
+func (r *jobRepo) UpdateSchedule(
+	ctx context.Context,
+	id int64,
+	scheduledDay time.Time,
+	notes *string,
+	servicesRequested json.RawMessage,
+) error {
+	if len(servicesRequested) == 0 {
+		servicesRequested = []byte("{}")
+	}
+
+	query := `
+		UPDATE jobs
+		SET scheduled_day = $1,
+		    notes = $2,
+		    services_requested = $3
+		WHERE id = $4
+	`
+	result, err := r.db.ExecContext(ctx, query, scheduledDay, notes, servicesRequested, id)
+	if err != nil {
+		return fmt.Errorf("failed to update job schedule: %w", err)
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to check rows affected: %w", err)
+	}
+
+	if rowsAffected == 0 {
+		return fmt.Errorf("job not found for schedule update")
 	}
 
 	return nil

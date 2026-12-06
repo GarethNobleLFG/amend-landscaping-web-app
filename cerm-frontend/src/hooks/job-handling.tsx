@@ -246,6 +246,42 @@ export const useUpdateJob = globalAction$(
   })
 );
 
+export const useUpdateSchedule = globalAction$(
+  async (data, { fail, cookie }) => {
+    const token = cookie.get("cerm_token");
+    if (!token) return fail(401, { message: "Unauthorized" });
+
+    const { id, ...payload } = data;
+
+    try {
+      const res = await fetch(`${API_BASE}/api/jobs/admin/${id}/edit-scheduled-job`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token.value}`,
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const json = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        return fail(res.status, { message: json.error ?? json.message ?? "Failed to update job schedule" });
+      }
+
+      return { success: true, data: json };
+    } catch {
+      return fail(500, { message: "Network error. Please try again." });
+    }
+  },
+  zod$({
+    id: z.coerce.number(),
+    scheduled_day: z.string().min(1, "Scheduled day is required"),
+    notes: z.string().optional().nullable(),
+    services_requested: z.union([z.record(z.boolean()), z.string()]).optional().nullable(),
+  })
+);
+
 export const useSetStartTime = globalAction$(
   async (data, { fail, cookie }) => {
     const token = cookie.get("cerm_token");

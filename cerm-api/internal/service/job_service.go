@@ -19,6 +19,7 @@ type JobService interface {
 	GetByMonthAndYear(ctx context.Context, month int, year int) ([]repository.JobWithProfile, error)
 	GetByWeekAndTeam(ctx context.Context, teamID int64, startDate time.Time, endDate time.Time) ([]repository.JobWithProfile, error)
 	UpdateJob(ctx context.Context, id int64, teamID *int64, name *string, email *string, phoneNumber *string, address *string, jobPayout *float64, scheduledDay time.Time, startTime *time.Time, endTime *time.Time, notes *string, customerSubmittedNotes *string, completedNotes *string, servicesRequested json.RawMessage) error
+	UpdateSchedule(ctx context.Context, id int64, scheduledDay time.Time, notes *string, servicesRequested json.RawMessage) error
 	SetStartTime(ctx context.Context, id int64, startTime time.Time) error
 	SetEndTime(ctx context.Context, id int64, endTime time.Time, completedNotes *string) error
 	DeleteJob(ctx context.Context, id int64) error
@@ -193,6 +194,36 @@ func (s *jobService) UpdateJob(ctx context.Context, id int64, teamID *int64, nam
 	err := s.jobRepo.Update(ctx, job)
 	if err != nil {
 		return fmt.Errorf("service failed to update job: %w", err)
+	}
+
+	return nil
+}
+
+// UpdateSchedule updates scheduled_day, notes, and services_requested without altering time tracking fields
+func (s *jobService) UpdateSchedule(
+	ctx context.Context,
+	id int64,
+	scheduledDay time.Time,
+	notes *string,
+	servicesRequested json.RawMessage,
+) error {
+	if id <= 0 {
+		return fmt.Errorf("invalid job ID")
+	}
+	if scheduledDay.IsZero() {
+		return fmt.Errorf("scheduled day is required")
+	}
+
+	var normalizedNotes *string
+	if notes != nil {
+		trimmed := strings.TrimSpace(*notes)
+		if trimmed != "" {
+			normalizedNotes = &trimmed
+		}
+	}
+
+	if err := s.jobRepo.UpdateSchedule(ctx, id, scheduledDay, normalizedNotes, servicesRequested); err != nil {
+		return fmt.Errorf("service failed to update job schedule: %w", err)
 	}
 
 	return nil

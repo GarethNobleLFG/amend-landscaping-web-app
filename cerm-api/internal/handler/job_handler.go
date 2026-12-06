@@ -45,6 +45,12 @@ type updateJobRequest struct {
 	ServicesRequested      json.RawMessage `json:"services_requested" form:"services_requested"`
 }
 
+type updateJobScheduleRequest struct {
+	ScheduledDay      string          `json:"scheduled_day" form:"scheduled_day"` // Expected format: "YYYY-MM-DD"
+	Notes             *string         `json:"notes" form:"notes"`
+	ServicesRequested json.RawMessage `json:"services_requested" form:"services_requested"`
+}
+
 type setStartTimeRequest struct {
 	StartTime *string `json:"start_time" form:"start_time"` // Expected format: RFC3339
 }
@@ -256,6 +262,41 @@ func (h *JobHandler) Update(c *fiber.Ctx) error {
 		req.ServicesRequested,
 	)
 	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
+	}
+
+	return c.Status(fiber.StatusOK).JSON(fiber.Map{"success": true})
+}
+
+// PUT /api/jobs/:id/schedule
+func (h *JobHandler) UpdateSchedule(c *fiber.Ctx) error {
+	idParam := c.Params("id")
+	id, err := strconv.ParseInt(idParam, 10, 64)
+	if err != nil || id <= 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid job ID"})
+	}
+
+	var req updateJobScheduleRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid request body"})
+	}
+
+	if req.ScheduledDay == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Scheduled day is required"})
+	}
+
+	scheduledDay, err := time.Parse("2006-01-02", req.ScheduledDay)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid date format. Use YYYY-MM-DD"})
+	}
+
+	if err := h.service.UpdateSchedule(
+		c.UserContext(),
+		id,
+		scheduledDay,
+		req.Notes,
+		req.ServicesRequested,
+	); err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 	}
 
