@@ -27,6 +27,7 @@ type createJobRequest struct {
 	EndTime           *string         `json:"end_time" form:"end_time"`           // Expected format: RFC3339
 	Notes             *string         `json:"notes" form:"notes"`
 	ServicesRequested json.RawMessage `json:"services_requested" form:"services_requested"`
+	Draft             bool            `json:"draft" form:"draft"`
 }
 
 type updateJobRequest struct {
@@ -43,6 +44,7 @@ type updateJobRequest struct {
 	CustomerSubmittedNotes *string         `json:"customer_submitted_notes" form:"customer_submitted_notes"`
 	CompletedNotes         *string         `json:"completed_notes" form:"completed_notes"`
 	ServicesRequested      json.RawMessage `json:"services_requested" form:"services_requested"`
+	Draft                  bool            `json:"draft" form:"draft"`
 }
 
 type updateJobScheduleRequest struct {
@@ -108,6 +110,7 @@ func (h *JobHandler) Create(c *fiber.Ctx) error {
 		endTime,
 		req.Notes,
 		req.ServicesRequested,
+		req.Draft,
 	)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
@@ -260,6 +263,7 @@ func (h *JobHandler) Update(c *fiber.Ctx) error {
 		req.CustomerSubmittedNotes,
 		req.CompletedNotes,
 		req.ServicesRequested,
+		req.Draft,
 	)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
@@ -368,6 +372,24 @@ func (h *JobHandler) SetEndTime(c *fiber.Ctx) error {
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{
 		"success":  true,
 		"end_time": endTime.Format(time.RFC3339),
+	})
+}
+
+// POST /api/jobs/:id/draft
+func (h *JobHandler) UnSetDraft(c *fiber.Ctx) error {
+	idParam := c.Params("id")
+	id, err := strconv.ParseInt(idParam, 10, 64)
+	if err != nil || id <= 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid job ID"})
+	}
+
+	if err := h.service.UnSetDraft(c.UserContext(), id); err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
+	}
+
+	return c.Status(fiber.StatusOK).JSON(fiber.Map{
+		"success": true,
+		"draft":   true,
 	})
 }
 

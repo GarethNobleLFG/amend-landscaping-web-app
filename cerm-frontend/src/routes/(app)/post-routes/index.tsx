@@ -6,6 +6,7 @@ import {
   useCreateJob,
   useUpdateJob,
   useUpdateSchedule,
+  useUnDraftJob,
   type Job,
 } from "~/hooks/job-handling";
 import { useTeams, type Team } from "~/hooks/teams-handling";
@@ -26,6 +27,7 @@ export {
   useCreateJob,
   useUpdateJob,
   useUpdateSchedule,
+  useUnDraftJob,
   useAmendServices,
 };
 
@@ -38,6 +40,7 @@ export default component$(() => {
   const createAction = useCreateJob();
   const updateAction = useUpdateJob();
   const updateScheduleAction = useUpdateSchedule();
+  const unDraftAction = useUnDraftJob();
 
   const servicesLoader = useAmendServices();
   const availableServices: Service[] = servicesLoader.value || [];
@@ -163,6 +166,7 @@ export default component$(() => {
               teamsMap={teamsMap.value}
               deleteAction={deleteAction}
               updateAction={updateAction}
+              unDraftAction={unDraftAction}
               onEditJob$={(job) => {
                 editingJob.value = job;
               }}
@@ -180,6 +184,7 @@ export default component$(() => {
           teams={teamsList}
           availableServices={availableServices}
           createAction={createAction}
+          unDraftAction={unDraftAction}
           searchProfiles$={searchApprovedProfilesByName}
           onClose$={() => (creatingDateStr.value = null)}
         />

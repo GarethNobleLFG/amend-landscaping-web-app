@@ -13,6 +13,7 @@ interface ViewModalProps {
   teamsMap: Map<number, Team>;
   deleteAction: any;
   updateAction?: any;
+  unDraftAction?: any;
   onClose$: PropFunction<() => void>;
   onEdit$: PropFunction<(job: Job) => void>;
 }
@@ -22,14 +23,17 @@ export const ViewModal = component$<ViewModalProps>(({
   teamsMap,
   deleteAction,
   updateAction,
+  unDraftAction,
   onClose$,
   onEdit$,
 }) => {
   const isDeleting = useSignal(false);
+  const isUnDrafting = useSignal(false);
   const errorMessage = useSignal("");
   const isMarkCompleteOpen = useSignal(false);
   const notify = useNotification();
 
+  const isDraft = Boolean(job.draft);
   const isCompleted = Boolean(job.end_time);
   const customerName = job.name?.trim() || `Job #${job.id}`;
   const fullAddress = job.address?.trim() ? job.address : "N/A";
@@ -38,6 +42,33 @@ export const ViewModal = component$<ViewModalProps>(({
   const teamColor = team?.team_color || "#000000ff";
 
   const resolvedServices = parseServices(job.services_requested);
+
+  const handleUnDraft = $(async () => {
+    if (!unDraftAction || isUnDrafting.value || isDeleting.value) return;
+    isUnDrafting.value = true;
+    errorMessage.value = "";
+    notify.loading("Publishing draft job...");
+    onClose$();
+
+    try {
+      const res = await unDraftAction.submit({ id: job.id });
+      const isOk = res?.status === 200 || res?.value?.success;
+
+      if (isOk) {
+        notify.success("Draft published!");
+      } else {
+        const msg = res?.value?.message || "Failed to publish draft job";
+        errorMessage.value = msg;
+        notify.error(msg);
+      }
+    } catch {
+      const msg = "Network error. Please try again.";
+      errorMessage.value = msg;
+      notify.error(msg);
+    } finally {
+      isUnDrafting.value = false;
+    }
+  });
 
   const handleDelete = $(async () => {
     if (isDeleting.value) return;
@@ -66,6 +97,8 @@ export const ViewModal = component$<ViewModalProps>(({
     }
   });
 
+  const isBusy = isDeleting.value || isUnDrafting.value;
+
   return (
     <>
       <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs overflow-y-auto">
@@ -75,7 +108,7 @@ export const ViewModal = component$<ViewModalProps>(({
           <div class="bg-white rounded-3xl w-full p-8 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto">
             <button
               onClick$={onClose$}
-              disabled={isDeleting.value}
+              disabled={isBusy}
               class="absolute top-3.5 right-3.5 p-2 rounded-xl text-gray-400 hover:text-gray-600 hover:bg-slate-100 transition-all disabled:opacity-50 cursor-pointer"
               title="Close Modal"
             >
@@ -91,9 +124,16 @@ export const ViewModal = component$<ViewModalProps>(({
             {/* Header with Name & Team Color/Schedule Badge */}
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-100 pr-8">
               <div>
-                <span class="text-xs font-bold uppercase tracking-wider text-gray-400">
-                  Scheduled Job
-                </span>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold uppercase tracking-wider text-gray-400">
+                    Scheduled Job
+                  </span>
+                  {isDraft && (
+                    <span class="inline-flex items-center px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide rounded-full bg-amber-100 text-amber-800 border border-amber-300">
+                      Draft
+                    </span>
+                  )}
+                </div>
                 <div class="flex items-center gap-2.5 mt-0.5">
                   <h3 class={`text-2xl font-extrabold break-words ${isCompleted ? "line-through text-gray-400" : "text-gray-900"}`}>
                     {customerName}
@@ -112,6 +152,24 @@ export const ViewModal = component$<ViewModalProps>(({
                 </span>
               </div>
             </div>
+
+            {isDraft && (
+              <div class="mb-6 p-3.5 bg-amber-50 border border-amber-200/80 rounded-2xl flex items-center justify-between gap-3 flex-wrap">
+                <p class="text-xs font-medium text-amber-900">
+                  This job is currently saved as a draft. Publish it to mark it active. Warning: this cannot be undone and will alert team if done in current work week.
+                </p>
+                {unDraftAction && (
+                  <button
+                    type="button"
+                    onClick$={handleUnDraft}
+                    disabled={isBusy}
+                    class="px-3.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all disabled:opacity-50 cursor-pointer"
+                  >
+                    {isUnDrafting.value ? "Publishing..." : "Publish Draft"}
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* Information Section */}
             <div class="mb-6">
@@ -183,18 +241,18 @@ export const ViewModal = component$<ViewModalProps>(({
               <button
                 type="button"
                 onClick$={onClose$}
-                disabled={isDeleting.value}
+                disabled={isBusy}
                 class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-gray-700 text-sm font-semibold rounded-xl transition-all cursor-pointer"
               >
                 Close
               </button>
 
               <div class="flex items-center gap-2.5 flex-wrap">
-                {!isCompleted && updateAction && (
+                {!isDraft && !isCompleted && updateAction && (
                   <button
                     type="button"
                     onClick$={() => (isMarkCompleteOpen.value = true)}
-                    disabled={isDeleting.value}
+                    disabled={isBusy}
                     class="px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white text-sm font-bold rounded-xl shadow-sm ring-2 ring-green-500/20 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
                   >
                     <span>✓ Mark Complete</span>
@@ -207,7 +265,7 @@ export const ViewModal = component$<ViewModalProps>(({
                     onClose$();
                     onEdit$(job);
                   }}
-                  disabled={isDeleting.value}
+                  disabled={isBusy}
                   class="px-4.5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold rounded-xl shadow-sm ring-2 ring-emerald-600/20 active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
                 >
                   <IconEdit class="w-4 h-4" />
@@ -217,7 +275,7 @@ export const ViewModal = component$<ViewModalProps>(({
                 <button
                   type="button"
                   onClick$={handleDelete}
-                  disabled={isDeleting.value}
+                  disabled={isBusy}
                   class="px-4 py-2.5 bg-red-50 hover:bg-red-100 text-red-600 text-sm font-semibold rounded-xl transition-all flex items-center gap-2 disabled:opacity-50 cursor-pointer"
                 >
                   <IconTrash class="w-4 h-4" />

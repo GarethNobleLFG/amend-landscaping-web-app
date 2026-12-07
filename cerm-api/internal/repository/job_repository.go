@@ -20,6 +20,7 @@ type JobRepository interface {
 	UpdateSchedule(ctx context.Context, id int64, scheduledDay time.Time, notes *string, servicesRequested json.RawMessage) error
 	SetStartTime(ctx context.Context, id int64, startTime time.Time) error
 	SetEndTime(ctx context.Context, id int64, endTime time.Time, completedNotes *string) error
+	UnSetDraft(ctx context.Context, id int64) error
 	Delete(ctx context.Context, id int64) error
 }
 
@@ -42,6 +43,7 @@ type JobWithProfile struct {
 	CustomerSubmittedNotes *string         `json:"customer_submitted_notes,omitempty"`
 	CompletedNotes         *string         `json:"completed_notes,omitempty"`
 	ServicesRequested      json.RawMessage `json:"services_requested"`
+	Draft                  bool            `json:"draft"`
 }
 
 func NewJobRepository(db *sql.DB) JobRepository {
@@ -50,7 +52,7 @@ func NewJobRepository(db *sql.DB) JobRepository {
 
 const jobSelectColumns = `
 	id, team_id, name, email, phone_number, address, job_payout,
-	scheduled_day, start_time, end_time, notes, customer_submitted_notes, completed_notes, services_requested
+	scheduled_day, start_time, end_time, notes, customer_submitted_notes, completed_notes, services_requested, draft
 `
 
 type rowScanner interface {
@@ -74,6 +76,7 @@ func scanJobRow(scanner rowScanner) (JobWithProfile, error) {
 		&res.CustomerSubmittedNotes,
 		&res.CompletedNotes,
 		&res.ServicesRequested,
+		&res.Draft,
 	)
 	return res, err
 }
@@ -87,9 +90,9 @@ func (r *jobRepo) Create(ctx context.Context, job *model.Job) (int64, error) {
 	query := `
 		INSERT INTO jobs (
 			job_profile_id, team_id, name, email, phone_number, address, job_payout,
-			scheduled_day, start_time, end_time, notes, customer_submitted_notes, services_requested
+			scheduled_day, start_time, end_time, notes, customer_submitted_notes, services_requested, draft
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 		RETURNING id
 	`
 	var id int64
@@ -109,6 +112,7 @@ func (r *jobRepo) Create(ctx context.Context, job *model.Job) (int64, error) {
 		job.Notes,
 		job.CustomerSubmittedNotes,
 		job.ServicesRequested,
+		job.Draft,
 	).Scan(&id)
 
 	if err != nil {
@@ -199,7 +203,7 @@ func (r *jobRepo) GetByMonthAndYear(ctx context.Context, month int, year int) ([
 	return jobs, nil
 }
 
-// GetByWeekAndTeam fetches jobs scheduled for a specific team within an inclusive date range [startDate, endDate]
+// GetByWeekAndTeam fetches non-draft jobs scheduled for a specific team within an inclusive date range [startDate, endDate]
 func (r *jobRepo) GetByWeekAndTeam(ctx context.Context, teamID int64, startDate time.Time, endDate time.Time) ([]JobWithProfile, error) {
 	query := fmt.Sprintf(`
 		SELECT %s
@@ -207,6 +211,7 @@ func (r *jobRepo) GetByWeekAndTeam(ctx context.Context, teamID int64, startDate 
 		WHERE team_id = $1
 		  AND scheduled_day >= $2
 		  AND scheduled_day <= $3
+		  AND draft = FALSE
 		ORDER BY scheduled_day ASC
 	`, jobSelectColumns)
 
@@ -252,8 +257,9 @@ func (r *jobRepo) Update(ctx context.Context, job *model.Job) error {
 		    notes = $10,
 		    customer_submitted_notes = $11,
 		    completed_notes = $12,
-		    services_requested = $13
-		WHERE id = $14
+		    services_requested = $13,
+		    draft = $14
+		WHERE id = $15
 	`
 	result, err := r.db.ExecContext(
 		ctx,
@@ -271,6 +277,7 @@ func (r *jobRepo) Update(ctx context.Context, job *model.Job) error {
 		job.CustomerSubmittedNotes,
 		job.CompletedNotes,
 		job.ServicesRequested,
+		job.Draft,
 		job.ID,
 	)
 	if err != nil {
@@ -371,6 +378,30 @@ func (r *jobRepo) SetEndTime(ctx context.Context, id int64, endTime time.Time, c
 
 	if rowsAffected == 0 {
 		return fmt.Errorf("job not found for end time update")
+	}
+
+	return nil
+}
+
+// SetDraft marks a job as a draft by setting draft = TRUE
+func (r *jobRepo) UnSetDraft(ctx context.Context, id int64) error {
+	query := `
+		UPDATE jobs
+		SET draft = FALSE
+		WHERE id = $1
+	`
+	result, err := r.db.ExecContext(ctx, query, id)
+	if err != nil {
+		return fmt.Errorf("failed to set job draft: %w", err)
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to check rows affected: %w", err)
+	}
+
+	if rowsAffected == 0 {
+		return fmt.Errorf("job not found for draft update")
 	}
 
 	return nil

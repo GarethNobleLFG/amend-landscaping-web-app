@@ -42,6 +42,7 @@ export interface Job {
   completed_notes?: string | null;
   services_requested?: Record<string, boolean> | string | null;
   job_profile_id?: number | null;
+  draft: boolean;
 }
 
 export const useJobs = routeLoader$<Job[]>(async ({ cookie, redirect }) => {
@@ -196,6 +197,7 @@ export const useCreateJob = globalAction$(
     end_time: z.string().optional().nullable(),
     notes: z.string().optional().nullable(),
     services_requested: z.union([z.record(z.boolean()), z.string()]).optional().nullable(),
+    draft: z.coerce.boolean().optional().default(false),
   })
 );
 
@@ -243,6 +245,7 @@ export const useUpdateJob = globalAction$(
     customer_submitted_notes: z.string().optional().nullable(),
     completed_notes: z.string().optional().nullable(),
     services_requested: z.union([z.record(z.boolean()), z.string()]).optional().nullable(),
+    draft: z.coerce.boolean().optional().default(false),
   })
 );
 
@@ -348,6 +351,35 @@ export const useSetEndTime = globalAction$(
     id: z.coerce.number(),
     end_time: z.string().optional().nullable(),
     completed_notes: z.string().optional().nullable(),
+  })
+);
+
+export const useUnDraftJob = globalAction$(
+  async (data, { fail, cookie }) => {
+    const token = cookie.get("cerm_token");
+    if (!token) return fail(401, { message: "Unauthorized" });
+
+    try {
+      const res = await fetch(`${API_BASE}/api/jobs/admin/${data.id}/un-draft`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token.value}`,
+        },
+      });
+
+      const json = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        return fail(res.status, { message: json.error ?? json.message ?? "Failed to publish draft job" });
+      }
+
+      return { success: true, draft: json.draft ?? false };
+    } catch {
+      return fail(500, { message: "Network error. Please try again." });
+    }
+  },
+  zod$({
+    id: z.coerce.number(),
   })
 );
 

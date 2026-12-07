@@ -13,6 +13,7 @@ interface CreateModalProps {
   teams: Team[];
   availableServices?: Service[];
   createAction: any;
+  unDraftAction?: any;
   searchProfiles$?: PropFunction<
     (params: {
       q: string;
@@ -36,6 +37,7 @@ export const CreateModal = component$(({
   const scheduledDayInput = useSignal(selectedDateStr);
   const jobPayoutInput = useSignal("");
   const notesInput = useSignal("");
+  const isDraft = useSignal(false);
 
   const selectedProfile = useSignal<JobProfile | null>(null);
   const searchResults = useSignal<JobProfile[]>([]);
@@ -158,9 +160,10 @@ export const CreateModal = component$(({
       parsedPayout = numericPayout;
     }
 
+    const draftMode = isDraft.value;
     errorMessage.value = "";
     isSubmitting.value = true;
-    notify.loading("Scheduling job...");
+    notify.loading(draftMode ? "Saving draft job..." : "Scheduling job...");
     onClose$();
 
     try {
@@ -171,12 +174,13 @@ export const CreateModal = component$(({
         scheduled_day: scheduledDayInput.value,
         notes: notesInput.value ? notesInput.value : null,
         services_requested: selectedServices.value,
+        draft: draftMode,
       });
 
       const isOk = res?.status === 200 || res?.value?.success;
 
       if (isOk) {
-        notify.success("Job scheduled successfully!");
+        notify.success(draftMode ? "Draft job saved!" : "Job scheduled successfully!");
       } else {
         notify.error(res?.value?.message || "Failed to schedule job.");
       }
@@ -190,15 +194,37 @@ export const CreateModal = component$(({
   return (
     <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
       <div class="bg-white rounded-3xl max-w-xl w-full p-8 shadow-2xl border border-slate-100 relative max-h-[90vh] overflow-y-auto">
-        <button
-          onClick$={onClose$}
-          disabled={isSubmitting.value}
-          class="absolute top-4 right-4 p-2 rounded-xl text-gray-400 hover:text-gray-600 hover:bg-slate-100 transition-all disabled:opacity-50 cursor-pointer"
-        >
-          <IconX class="w-5 h-5" />
-        </button>
+        <div class="flex items-center justify-between gap-3 mb-6">
+          <h3 class="text-2xl font-extrabold text-gray-900">Schedule New Job</h3>
 
-        <h3 class="text-2xl font-extrabold text-gray-900 mb-6">Schedule New Job</h3>
+          <div class="flex items-center gap-2">
+            <label
+              class={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all select-none cursor-pointer ${
+                isDraft.value
+                  ? "bg-amber-50 border-amber-300 text-amber-800"
+                  : "bg-slate-50 border-gray-200 text-gray-600 hover:bg-slate-100"
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={isDraft.value}
+                disabled={isSubmitting.value}
+                onChange$={(e) => (isDraft.value = (e.target as HTMLInputElement).checked)}
+                class="w-3.5 h-3.5 rounded accent-amber-600 cursor-pointer"
+              />
+              <span>Draft</span>
+            </label>
+
+            <button
+              type="button"
+              onClick$={onClose$}
+              disabled={isSubmitting.value}
+              class="p-2 rounded-xl text-gray-400 hover:text-gray-600 hover:bg-slate-100 transition-all disabled:opacity-50 cursor-pointer"
+            >
+              <IconX class="w-5 h-5" />
+            </button>
+          </div>
+        </div>
 
         {errorMessage.value && (
           <div class="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700">
@@ -390,9 +416,19 @@ export const CreateModal = component$(({
             type="button"
             onClick$={handleSubmit}
             disabled={isSubmitting.value}
-            class="min-w-[130px] h-[42px] px-5 py-2.5 bg-green-600 hover:bg-green-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+            class={`min-w-[130px] h-[42px] px-5 py-2.5 text-white text-sm font-semibold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer ${
+              isDraft.value ? "bg-amber-600 hover:bg-amber-700" : "bg-green-600 hover:bg-green-700"
+            }`}
           >
-            <span>{isSubmitting.value ? "Scheduling..." : "Schedule Job"}</span>
+            <span>
+              {isSubmitting.value
+                ? isDraft.value
+                  ? "Saving..."
+                  : "Scheduling..."
+                : isDraft.value
+                  ? "Save Draft"
+                  : "Schedule Job"}
+            </span>
           </button>
         </div>
       </div>

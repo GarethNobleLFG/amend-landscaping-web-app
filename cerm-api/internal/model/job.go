@@ -21,4 +21,5 @@ type Job struct {
 	CustomerSubmittedNotes *string         `json:"customer_submitted_notes,omitempty" db:"customer_submitted_notes"`
 	CompletedNotes         *string         `json:"completed_notes,omitempty" db:"completed_notes"`
 	ServicesRequested      json.RawMessage `json:"services_requested" db:"services_requested"`
+	Draft                  bool            `json:"draft" db:"draft"`
 }
