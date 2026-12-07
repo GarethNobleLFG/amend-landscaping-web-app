@@ -1,5 +1,6 @@
 import { globalAction$, routeLoader$, z, zod$ } from "@builder.io/qwik-city";
 import { getMonday, formatDateISO } from "~/utils/date-utils";
+import { resolveBrowserApiBase } from "~/utils/resolve-browser-api-base";
 
 const API_BASE = import.meta.env.PUBLIC_CERM_API_URL ?? "http://cerm-api:8080";
 
@@ -40,9 +41,25 @@ export interface Job {
   notes?: string | null;
   customer_submitted_notes?: string | null;
   completed_notes?: string | null;
+  completion_images?: string[] | null;
   services_requested?: Record<string, boolean> | string | null;
   job_profile_id?: number | null;
   draft: boolean;
+}
+
+export interface CompleteTeamJobInput {
+  id: number;
+  endTime: string;
+  completedNotes?: string | null;
+  files: File[];
+  token?: string | null;
+}
+
+export interface CompleteTeamJobResult {
+  success: boolean;
+  message?: string;
+  end_time?: string;
+  completion_images: string[];
 }
 
 export const useJobs = routeLoader$<Job[]>(async ({ cookie, redirect }) => {
@@ -293,7 +310,7 @@ export const useSetStartTime = globalAction$(
     const { id, ...payload } = data;
 
     try {
-      const res = await fetch(`${API_BASE}/api/jobs/admin/${id}/start`, {
+      const res = await fetch(`${API_BASE}/api/jobs/team/${id}/start`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -319,40 +336,42 @@ export const useSetStartTime = globalAction$(
   })
 );
 
-export const useSetEndTime = globalAction$(
-  async (data, { fail, cookie }) => {
-    const token = cookie.get("cerm_token");
-    if (!token) return fail(401, { message: "Unauthorized" });
+export async function completeTeamJobWithImages(
+  payload: CompleteTeamJobInput
+): Promise<CompleteTeamJobResult> {
+  const targetBase = resolveBrowserApiBase(API_BASE);
+  const fd = new FormData();
+  if (payload.endTime) {
+    fd.append("end_time", payload.endTime);
+  }
+  if (payload.completedNotes) {
+    fd.append("completed_notes", payload.completedNotes);
+  }
+  for (const file of payload.files) {
+    fd.append("images", file, file.name);
+  }
 
-    const { id, ...payload } = data;
+  const res = await fetch(`${targetBase}/api/jobs/no-auth/${payload.id}/complete`, {
+    method: "POST",
+    credentials: "include",
+    body: fd,
+  });
 
-    try {
-      const res = await fetch(`${API_BASE}/api/jobs/admin/${id}/complete`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token.value}`,
-        },
-        body: JSON.stringify(payload),
-      });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    return {
+      success: false,
+      message: json.error ?? json.message ?? "Failed to complete job",
+      completion_images: [],
+    };
+  }
 
-      const json = await res.json().catch(() => ({}));
-
-      if (!res.ok) {
-        return fail(res.status, { message: json.error ?? json.message ?? "Failed to set job end time" });
-      }
-
-      return { success: true, end_time: json.end_time };
-    } catch {
-      return fail(500, { message: "Network error. Please try again." });
-    }
-  },
-  zod$({
-    id: z.coerce.number(),
-    end_time: z.string().optional().nullable(),
-    completed_notes: z.string().optional().nullable(),
-  })
-);
+  return {
+    success: true,
+    end_time: json.end_time ?? payload.endTime,
+    completion_images: Array.isArray(json.completion_images) ? json.completion_images : [],
+  };
+}
 
 export const useUnDraftJob = globalAction$(
   async (data, { fail, cookie }) => {

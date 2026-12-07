@@ -19,6 +19,7 @@ func main() {
 	defer db.Close()
 
 	app := fiber.New(fiber.Config{
+		BodyLimit:    50 * 1024 * 1024,
 		ErrorHandler: middleware.JSONErrorHandler,
 	})
 
@@ -26,13 +27,12 @@ func main() {
 	app.Use(middleware.RequestLogger())
 
 	app.Use(cors.New(cors.Config{
-		AllowOrigins:     "http://localhost:5173, http://localhost:3000",
-		AllowHeaders:     "Origin, Content-Type, Accept, Authorization",
-		AllowMethods:     "GET, POST, PUT, DELETE, OPTIONS",
+		AllowOrigins:     "http://localhost:5173,http://localhost:5175,http://localhost:3000",
+		AllowHeaders:     "Origin,Content-Type,Accept,Authorization",
+		AllowMethods:     "GET,POST,PUT,DELETE,OPTIONS",
 		AllowCredentials: true,
 		Next: func(c *fiber.Ctx) bool {
-			origin := c.Get("Origin")
-			return origin == ""
+			return c.Get("Origin") == ""
 		},
 	}))
 

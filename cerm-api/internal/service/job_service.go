@@ -12,6 +12,14 @@ import (
 	"cerm-api/pkg/utils"
 )
 
+const MaxCompletionImages = 3
+
+type CompletionImageInput struct {
+	Filename    string
+	ContentType string
+	Data        []byte
+}
+
 type JobService interface {
 	CreateJob(ctx context.Context, jobProfileID int64, teamID *int64, jobPayout *float64, scheduledDay time.Time, startTime *time.Time, endTime *time.Time, notes *string, servicesRequested json.RawMessage, draft bool) (int64, error)
 	GetJobByID(ctx context.Context, id int64) (*repository.JobWithProfile, error)
@@ -21,7 +29,7 @@ type JobService interface {
 	UpdateJob(ctx context.Context, id int64, teamID *int64, name *string, email *string, phoneNumber *string, address *string, jobPayout *float64, scheduledDay time.Time, startTime *time.Time, endTime *time.Time, notes *string, customerSubmittedNotes *string, completedNotes *string, servicesRequested json.RawMessage, draft bool) error
 	UpdateSchedule(ctx context.Context, id int64, scheduledDay time.Time, notes *string, servicesRequested json.RawMessage) error
 	SetStartTime(ctx context.Context, id int64, startTime time.Time) error
-	SetEndTime(ctx context.Context, id int64, endTime time.Time, completedNotes *string) error
+	SetEndTime(ctx context.Context, id int64, endTime time.Time, completedNotes *string, images []CompletionImageInput) ([]string, error)
 	UnSetDraft(ctx context.Context, id int64) error
 	DeleteJob(ctx context.Context, id int64) error
 }
@@ -29,12 +37,14 @@ type JobService interface {
 type jobService struct {
 	jobRepo        repository.JobRepository
 	jobProfileRepo JobProfileService
+	supabaseSvc    SupabaseService
 }
 
-func NewJobService(jobRepo repository.JobRepository, jobProfileRepo JobProfileService) JobService {
+func NewJobService(jobRepo repository.JobRepository, jobProfileRepo JobProfileService, supabaseSvc SupabaseService) JobService {
 	return &jobService{
 		jobRepo:        jobRepo,
 		jobProfileRepo: jobProfileRepo,
+		supabaseSvc:    supabaseSvc,
 	}
 }
 
@@ -251,10 +261,20 @@ func (s *jobService) SetStartTime(ctx context.Context, id int64, startTime time.
 	return nil
 }
 
-// SetEndTime records when a job ends (marking it completed via non-null end_time) and saves optional completion notes
-func (s *jobService) SetEndTime(ctx context.Context, id int64, endTime time.Time, completedNotes *string) error {
+// SetEndTime records when a job ends (marking it completed via non-null end_time),
+// saves optional completion notes, and uploads up to 3 completion images.
+func (s *jobService) SetEndTime(
+	ctx context.Context,
+	id int64,
+	endTime time.Time,
+	completedNotes *string,
+	images []CompletionImageInput,
+) ([]string, error) {
 	if id <= 0 {
-		return fmt.Errorf("invalid job ID")
+		return nil, fmt.Errorf("invalid job ID")
+	}
+	if len(images) > MaxCompletionImages {
+		return nil, fmt.Errorf("cannot upload more than %d completion images", MaxCompletionImages)
 	}
 
 	ts := endTime
@@ -270,11 +290,23 @@ func (s *jobService) SetEndTime(ctx context.Context, id int64, endTime time.Time
 		}
 	}
 
-	if err := s.jobRepo.SetEndTime(ctx, id, ts, normalizedNotes); err != nil {
-		return fmt.Errorf("service failed to set job end time: %w", err)
+	uploadedURLs := make([]string, 0, len(images))
+	for _, img := range images {
+		if s.supabaseSvc == nil {
+			return nil, fmt.Errorf("supabase storage service is not configured")
+		}
+		url, err := s.supabaseSvc.UploadJobCompletionImage(ctx, id, img.Filename, img.ContentType, img.Data)
+		if err != nil {
+			return nil, fmt.Errorf("service failed to upload completion image: %w", err)
+		}
+		uploadedURLs = append(uploadedURLs, url)
 	}
 
-	return nil
+	if err := s.jobRepo.SetEndTime(ctx, id, ts, normalizedNotes, uploadedURLs); err != nil {
+		return nil, fmt.Errorf("service failed to set job end time: %w", err)
+	}
+
+	return uploadedURLs, nil
 }
 
 // SetDraft unsets a job as a draft (draft = false)

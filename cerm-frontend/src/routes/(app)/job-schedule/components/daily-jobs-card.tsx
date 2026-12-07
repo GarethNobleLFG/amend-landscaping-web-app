@@ -1,5 +1,5 @@
 import { component$, useSignal, $ } from "@builder.io/qwik";
-import { useSetStartTime, useSetEndTime } from "~/hooks/job-handling";
+import { useSetStartTime, completeTeamJobWithImages } from "~/hooks/job-handling";
 import { useNotification } from "~/components/ui/notification-toast";
 import { CardHeader } from "./card-header";
 import { CardDetails } from "./card-details";
@@ -26,6 +26,7 @@ export interface JobRecord {
   notes?: string | null;
   customer_submitted_notes?: string | null;
   completed_notes?: string | null;
+  completion_images?: string[] | null;
   services_requested?: Record<string, boolean> | string | null;
   [key: string]: any;
 }
@@ -44,9 +45,9 @@ export const DailyJobsCard = component$<DailyJobsCardProps>(({ job, isTeamLead =
   const localStartTime = useSignal<string | null>(job.start_time ?? null);
   const localEndTime = useSignal<string | null>(job.end_time ?? null);
   const localCompletedNotes = useSignal<string | null>(job.completed_notes ?? null);
+  const localCompletionImages = useSignal<string[] | null>(job.completion_images ?? null);
 
   const setStartTimeAction = useSetStartTime();
-  const setEndTimeAction = useSetEndTime();
   const notify = useNotification();
 
   const isCommercial = Boolean(job.is_commercial);
@@ -128,29 +129,36 @@ export const DailyJobsCard = component$<DailyJobsCardProps>(({ job, isTeamLead =
     isCompleteModalOpen.value = true;
   });
 
-  const handleConfirmCompletion$ = $(async (notes: string) => {
+  const handleConfirmCompletion$ = $(async (notes: string, files: File[]) => {
     if (!job.id) return false;
 
     const now = new Date().toISOString();
     const trimmedNotes = notes.trim() || null;
 
-    const res = await setEndTimeAction.submit({
+    const payload = await completeTeamJobWithImages({
       id: Number(job.id),
-      end_time: now,
-      completed_notes: trimmedNotes,
+      endTime: now,
+      completedNotes: trimmedNotes,
+      files,
     });
 
-    const isOk = res.status === 200 || res.value?.success;
-    if (isOk) {
-      const resolvedEndTime = res.value?.end_time ?? now;
+    if (payload?.success) {
+      const resolvedEndTime = payload.end_time ?? now;
       if (!localStartTime.value) {
         localStartTime.value = resolvedEndTime;
       }
       localEndTime.value = resolvedEndTime;
       localCompletedNotes.value = trimmedNotes;
-      return true;
+      if (Array.isArray(payload.completion_images)) {
+        localCompletionImages.value = payload.completion_images;
+      }
+      return { status: 200, value: payload };
     }
-    return false;
+
+    return {
+      status: 400,
+      value: payload ?? { message: "Failed to complete job." },
+    };
   });
 
   const resolvedServices = parseServices(job.services_requested);

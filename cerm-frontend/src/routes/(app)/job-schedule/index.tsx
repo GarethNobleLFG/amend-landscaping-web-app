@@ -1,6 +1,6 @@
 import { component$, useComputed$, $ } from "@builder.io/qwik";
 import { useLocation, useNavigate } from "@builder.io/qwik-city";
-import { useJobsByWeekAndTeam, useSetStartTime, useSetEndTime, type Job } from "~/hooks/job-handling";
+import { useJobsByWeekAndTeam, useSetStartTime, type Job } from "~/hooks/job-handling";
 import { useMyTeam } from "~/hooks/teams-handling";
 import { useAuthUser } from "~/hooks/user-auth";
 import { getESTDate, getMonday, parseLocalDate, formatDateISO } from "~/utils/date-utils";
@@ -11,7 +11,6 @@ import { DailyJobsCard } from "./components/daily-jobs-card";
 export { useMyTeam };
 export { useJobsByWeekAndTeam };
 export { useSetStartTime };
-export { useSetEndTime };
 
 export default component$(() => {
   const loc = useLocation();

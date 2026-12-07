@@ -341,10 +341,9 @@ func (h *JobHandler) SetStartTime(c *fiber.Ctx) error {
 	})
 }
 
-// POST /api/jobs/:id/complete
+// POST /api/jobs/team/:id/complete
 func (h *JobHandler) SetEndTime(c *fiber.Ctx) error {
-	idParam := c.Params("id")
-	id, err := strconv.ParseInt(idParam, 10, 64)
+	id, err := strconv.ParseInt(c.Params("id"), 10, 64)
 	if err != nil || id <= 0 {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid job ID"})
 	}
@@ -365,13 +364,20 @@ func (h *JobHandler) SetEndTime(c *fiber.Ctx) error {
 		endTime = parsedEnd
 	}
 
-	if err := h.service.SetEndTime(c.UserContext(), id, endTime, req.CompletedNotes); err != nil {
+	var images []service.CompletionImageInput
+	if cached, ok := c.Locals("parsed_completion_images").([]service.CompletionImageInput); ok {
+		images = cached
+	}
+
+	imageURLs, err := h.service.SetEndTime(c.UserContext(), id, endTime, req.CompletedNotes, images)
+	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 	}
 
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"success":  true,
-		"end_time": endTime.Format(time.RFC3339),
+		"success":           true,
+		"end_time":          endTime.Format(time.RFC3339),
+		"completion_images": imageURLs,
 	})
 }
 

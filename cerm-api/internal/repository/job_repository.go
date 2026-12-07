@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"cerm-api/internal/model"
+
+	"github.com/lib/pq"
 )
 
 type JobRepository interface {
@@ -19,7 +21,7 @@ type JobRepository interface {
 	Update(ctx context.Context, job *model.Job) error
 	UpdateSchedule(ctx context.Context, id int64, scheduledDay time.Time, notes *string, servicesRequested json.RawMessage) error
 	SetStartTime(ctx context.Context, id int64, startTime time.Time) error
-	SetEndTime(ctx context.Context, id int64, endTime time.Time, completedNotes *string) error
+	SetEndTime(ctx context.Context, id int64, endTime time.Time, completedNotes *string, completionImages []string) error
 	UnSetDraft(ctx context.Context, id int64) error
 	Delete(ctx context.Context, id int64) error
 }
@@ -357,16 +359,27 @@ func (r *jobRepo) SetStartTime(ctx context.Context, id int64, startTime time.Tim
 	return nil
 }
 
-// SetEndTime sets end_time (and optional completed_notes) to mark a job as completed
-func (r *jobRepo) SetEndTime(ctx context.Context, id int64, endTime time.Time, completedNotes *string) error {
+// SetEndTime sets end_time (and optional completed_notes and completion_images) to mark a job as completed
+func (r *jobRepo) SetEndTime(
+	ctx context.Context,
+	id int64,
+	endTime time.Time,
+	completedNotes *string,
+	completionImages []string,
+) error {
+	if completionImages == nil {
+		completionImages = []string{}
+	}
+
 	query := `
 		UPDATE jobs
 		SET start_time = COALESCE(start_time, $1),
 		    end_time = $1,
-		    completed_notes = $2
-		WHERE id = $3
+		    completed_notes = $2,
+		    completion_images = $3
+		WHERE id = $4
 	`
-	result, err := r.db.ExecContext(ctx, query, endTime, completedNotes, id)
+	result, err := r.db.ExecContext(ctx, query, endTime, completedNotes, pq.Array(completionImages), id)
 	if err != nil {
 		return fmt.Errorf("failed to set job end time: %w", err)
 	}
