@@ -42,6 +42,6 @@ func RegisterJobRoutes(app *fiber.App, db *sql.DB) {
 	// TODO: work on getting this back under the above group with proper auth managemnt.
 	// 		 The frontend uses a completely client side function hook and cannot get cookie access
 	// 		 the same way as the other methods.
-	nonAuthJobs := app.Group("/api/jobs/no-auth")
+	nonAuthJobs := app.Group("/api/jobs")
 	nonAuthJobs.Post("/:id/complete", middleware.JobCompletionUpload(), jobHandler.SetEndTime)
 }

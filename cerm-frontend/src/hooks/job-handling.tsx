@@ -351,7 +351,7 @@ export async function completeTeamJobWithImages(
     fd.append("images", file, file.name);
   }
 
-  const res = await fetch(`${targetBase}/api/jobs/no-auth/${payload.id}/complete`, {
+  const res = await fetch(`${targetBase}/api/jobs/${payload.id}/complete`, {
     method: "POST",
     credentials: "include",
     body: fd,
