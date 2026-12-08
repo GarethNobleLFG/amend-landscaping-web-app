@@ -2,6 +2,7 @@ import { component$, useSignal, useVisibleTask$, $, type PropFunction } from "@b
 import type { Team } from "~/hooks/teams-handling";
 import type { JobProfile, PaginatedJobProfilesResponse } from "~/hooks/job-profile-handling";
 import type { Service } from "~/hooks/amend-api-handling";
+import type { RepeatInterval } from "~/hooks/job-handling";
 import { IconX } from "../../../../components/ui/icons";
 import { useNotification } from "~/components/ui/notification-toast";
 import { parseServices } from "~/utils/service-utils";
@@ -38,6 +39,9 @@ export const CreateModal = component$(({
   const jobPayoutInput = useSignal("");
   const notesInput = useSignal("");
   const isDraft = useSignal(false);
+
+  const repeatInterval = useSignal<RepeatInterval>("");
+  const repeatOccurrencesInput = useSignal("2");
 
   const selectedProfile = useSignal<JobProfile | null>(null);
   const searchResults = useSignal<JobProfile[]>([]);
@@ -142,6 +146,8 @@ export const CreateModal = component$(({
     selectedServices.value = nextServices;
   });
 
+  const isRepeating = repeatInterval.value === "weekly" || repeatInterval.value === "monthly" || repeatInterval.value === "biweekly";
+
   const handleSubmit = $(async () => {
     if (isSubmitting.value) return;
     if (!selectedProfile.value || !scheduledDayInput.value) {
@@ -160,10 +166,33 @@ export const CreateModal = component$(({
       parsedPayout = numericPayout;
     }
 
+    const activeRepeatInterval: RepeatInterval =
+      repeatInterval.value === "weekly" || repeatInterval.value === "monthly" || repeatInterval.value === "biweekly"
+        ? repeatInterval.value
+        : "";
+
+    let parsedOccurrences = 0;
+    if (activeRepeatInterval !== "") {
+      const numericOccurrences = Number(repeatOccurrencesInput.value);
+      if (!Number.isInteger(numericOccurrences) || numericOccurrences < 2) {
+        errorMessage.value = "Repeat occurrences must be a whole number of at least 2.";
+        return;
+      }
+      parsedOccurrences = numericOccurrences;
+    }
+
     const draftMode = isDraft.value;
     errorMessage.value = "";
     isSubmitting.value = true;
-    notify.loading(draftMode ? "Saving draft job..." : "Scheduling job...");
+    notify.loading(
+      draftMode
+        ? parsedOccurrences > 1
+          ? `Saving ${parsedOccurrences} draft jobs...`
+          : "Saving draft job..."
+        : parsedOccurrences > 1
+          ? `Scheduling ${parsedOccurrences} jobs...`
+          : "Scheduling job..."
+    );
     onClose$();
 
     try {
@@ -175,12 +204,25 @@ export const CreateModal = component$(({
         notes: notesInput.value ? notesInput.value : null,
         services_requested: selectedServices.value,
         draft: draftMode,
+        repeat_interval: activeRepeatInterval,
+        repeat_occurrences: parsedOccurrences,
       });
 
       const isOk = res?.status === 200 || res?.value?.success;
 
       if (isOk) {
-        notify.success(draftMode ? "Draft job saved!" : "Job scheduled successfully!");
+        const createdCount = Array.isArray(res?.value?.ids) ? res.value.ids.length : 1;
+        if (draftMode) {
+          notify.success(
+            createdCount > 1 ? `${createdCount} draft jobs saved!` : "Draft job saved!"
+          );
+        } else {
+          notify.success(
+            createdCount > 1
+              ? `${createdCount} jobs scheduled successfully!`
+              : "Job scheduled successfully!"
+          );
+        }
       } else {
         notify.error(res?.value?.message || "Failed to schedule job.");
       }
@@ -199,11 +241,10 @@ export const CreateModal = component$(({
 
           <div class="flex items-center gap-2">
             <label
-              class={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all select-none cursor-pointer ${
-                isDraft.value
+              class={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all select-none cursor-pointer ${isDraft.value
                   ? "bg-amber-50 border-amber-300 text-amber-800"
                   : "bg-slate-50 border-gray-200 text-gray-600 hover:bg-slate-100"
-              }`}
+                }`}
             >
               <input
                 type="checkbox"
@@ -401,6 +442,39 @@ export const CreateModal = component$(({
               class="w-full px-3.5 py-2.5 bg-slate-50 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
             />
           </div>
+
+          {/* 7. Recurring Schedule */}
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+            <div>
+              <label class="block text-xs font-semibold text-gray-500 mb-1">Repeat</label>
+              <select
+                value={repeatInterval.value}
+                onChange$={(e) => {
+                  repeatInterval.value = (e.target as HTMLSelectElement).value as RepeatInterval;
+                }}
+                class="w-full h-[42px] px-3.5 bg-slate-50 rounded-xl border border-gray-200 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-500 cursor-pointer"
+              >
+                <option value="">Does not repeat</option>
+                <option value="weekly">Weekly</option>
+                <option value="biweekly">Bi-Weekly</option>
+                <option value="monthly">Monthly</option>
+              </select>
+            </div>
+
+            {isRepeating && (
+              <div>
+                <label class="block text-xs font-semibold text-gray-500 mb-1">Occurrences *</label>
+                <input
+                  type="number"
+                  min="2"
+                  step="1"
+                  value={repeatOccurrencesInput.value}
+                  onInput$={(e) => (repeatOccurrencesInput.value = (e.target as HTMLInputElement).value)}
+                  class="w-full h-[42px] px-3.5 bg-slate-50 rounded-xl border border-gray-200 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-500"
+                />
+              </div>
+            )}
+          </div>
         </div>
 
         <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
@@ -416,9 +490,8 @@ export const CreateModal = component$(({
             type="button"
             onClick$={handleSubmit}
             disabled={isSubmitting.value}
-            class={`min-w-[130px] h-[42px] px-5 py-2.5 text-white text-sm font-semibold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer ${
-              isDraft.value ? "bg-amber-600 hover:bg-amber-700" : "bg-green-600 hover:bg-green-700"
-            }`}
+            class={`min-w-[130px] h-[42px] px-5 py-2.5 text-white text-sm font-semibold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer ${isDraft.value ? "bg-amber-600 hover:bg-amber-700" : "bg-green-600 hover:bg-green-700"
+              }`}
           >
             <span>
               {isSubmitting.value
@@ -427,7 +500,9 @@ export const CreateModal = component$(({
                   : "Scheduling..."
                 : isDraft.value
                   ? "Save Draft"
-                  : "Schedule Job"}
+                  : isRepeating
+                    ? "Schedule Jobs"
+                    : "Schedule Job"}
             </span>
           </button>
         </div>

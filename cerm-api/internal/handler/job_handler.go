@@ -3,8 +3,10 @@ package handler
 import (
 	"encoding/json"
 	"strconv"
+	"strings"
 	"time"
 
+	"cerm-api/internal/enums"
 	"cerm-api/internal/service"
 
 	"github.com/gofiber/fiber/v2"
@@ -19,15 +21,15 @@ func NewJobHandler(svc service.JobService) *JobHandler {
 }
 
 type createJobRequest struct {
-	JobProfileID      int64           `json:"job_profile_id" form:"job_profile_id"`
-	TeamID            *int64          `json:"team_id" form:"team_id"`
-	JobPayout         *float64        `json:"job_payout" form:"job_payout"`
-	ScheduledDay      string          `json:"scheduled_day" form:"scheduled_day"` // Expected format: "YYYY-MM-DD"
-	StartTime         *string         `json:"start_time" form:"start_time"`       // Expected format: RFC3339
-	EndTime           *string         `json:"end_time" form:"end_time"`           // Expected format: RFC3339
-	Notes             *string         `json:"notes" form:"notes"`
-	ServicesRequested json.RawMessage `json:"services_requested" form:"services_requested"`
-	Draft             bool            `json:"draft" form:"draft"`
+	JobProfileID      int64                `json:"job_profile_id" form:"job_profile_id"`
+	TeamID            *int64               `json:"team_id" form:"team_id"`
+	JobPayout         *float64             `json:"job_payout" form:"job_payout"`
+	ScheduledDay      string               `json:"scheduled_day" form:"scheduled_day"` // Expected format: "YYYY-MM-DD"
+	Notes             *string              `json:"notes" form:"notes"`
+	ServicesRequested json.RawMessage      `json:"services_requested" form:"services_requested"`
+	Draft             bool                 `json:"draft" form:"draft"`
+	RepeatInterval    enums.RepeatInterval `json:"repeat_interval" form:"repeat_interval"` // "", "weekly", or "monthly"
+	RepeatOccurrences int                  `json:"repeat_occurrences" form:"repeat_occurrences"`
 }
 
 type updateJobRequest struct {
@@ -82,42 +84,43 @@ func (h *JobHandler) Create(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid date format. Use YYYY-MM-DD"})
 	}
 
-	var startTime *time.Time
-	if req.StartTime != nil && *req.StartTime != "" {
-		parsedStart, err := time.Parse(time.RFC3339, *req.StartTime)
-		if err != nil {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid start time format. Use RFC3339"})
-		}
-		startTime = &parsedStart
+	repeatInterval := enums.RepeatInterval(strings.ToLower(strings.TrimSpace(string(req.RepeatInterval))))
+	if repeatInterval != "" && repeatInterval != enums.RepeatNone &&
+		repeatInterval != enums.RepeatWeekly && repeatInterval != enums.RepeatBiweekly &&
+		repeatInterval != enums.RepeatMonthly {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid repeat interval"})
 	}
 
-	var endTime *time.Time
-	if req.EndTime != nil && *req.EndTime != "" {
-		parsedEnd, err := time.Parse(time.RFC3339, *req.EndTime)
-		if err != nil {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid end time format. Use RFC3339"})
-		}
-		endTime = &parsedEnd
+	if req.RepeatOccurrences < 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Repeat occurrences cannot be negative"})
+	} else if req.RepeatOccurrences > 52 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Repeat occurrences cannot be greater than 52"})
 	}
 
-	id, err := h.service.CreateJob(
+	ids, err := h.service.CreateJob(
 		c.UserContext(),
 		req.JobProfileID,
 		req.TeamID,
 		req.JobPayout,
 		scheduledDay,
-		startTime,
-		endTime,
 		req.Notes,
 		req.ServicesRequested,
 		req.Draft,
+		repeatInterval,
+		req.RepeatOccurrences,
 	)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 	}
 
+	var firstID int64
+	if len(ids) > 0 {
+		firstID = ids[0]
+	}
+
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
-		"id":      id,
+		"id":      firstID,
+		"ids":     ids,
 		"message": "Job successfully created",
 	})
 }

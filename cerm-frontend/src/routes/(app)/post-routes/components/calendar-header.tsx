@@ -1,5 +1,6 @@
 import { component$, type PropFunction } from "@builder.io/qwik";
 import type { Team } from "~/hooks/teams-handling";
+import { TeamLegend } from "~/components/ui/team-legend";
 
 interface CalendarHeaderProps {
   currentDate: Date;
@@ -51,18 +52,8 @@ export const CalendarHeader = component$<CalendarHeaderProps>(({
             </div>
           )}
 
-          {/* Team Color Legend (No "TEAMS:" label) */}
-          <div class="flex flex-wrap items-center gap-3">
-            {teams.map((team) => (
-              <div key={team.id} class="flex items-center gap-1.5">
-                <div
-                  class="w-3 h-3 rounded-full shrink-0"
-                  style={{ backgroundColor: team.team_color || "#E5E7EB" }}
-                />
-                <span class="text-xs font-semibold text-gray-700">{team.name}</span>
-              </div>
-            ))}
-          </div>
+          {/* Shared Team Color Legend */}
+          <TeamLegend teams={teams} />
         </div>
       )}
 

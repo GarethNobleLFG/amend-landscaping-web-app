@@ -203,7 +203,7 @@ export const JobHistoryModal = component$<JobHistoryModalProps>(({
                   {validImages.length > 0 && (
                     <div class="flex flex-col gap-2">
                       <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400">
-                        Completion Images
+                        Submitted Images
                       </h4>
                       <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
                         {validImages.map((url, idx) => (
