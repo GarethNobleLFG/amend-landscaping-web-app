@@ -1,4 +1,4 @@
-import { component$, type PropFunction } from "@builder.io/qwik";
+import { component$, useSignal, type PropFunction } from "@builder.io/qwik";
 import type { Job } from "~/hooks/job-handling";
 import type { JobProfile } from "~/hooks/job-profile-handling";
 import { IconX } from "~/components/ui/icons";
@@ -50,6 +50,7 @@ export const JobHistoryModal = component$<JobHistoryModalProps>(({
   onClose$,
 }) => {
   const titleName = profile.name?.trim() || `Profile #${profile.id}`;
+  const brokenUrls = useSignal<Record<string, boolean>>({});
 
   return (
     <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
@@ -95,9 +96,9 @@ export const JobHistoryModal = component$<JobHistoryModalProps>(({
             history.map((job) => {
               const status = getStatusBadge(job);
               const resolvedServices = parseServices(job.services_requested);
-              const images = Array.isArray(job.completion_images)
-                ? job.completion_images.filter((u) => Boolean(u?.trim()))
-                : [];
+              const validImages = (job.completion_images ?? []).filter(
+                (url) => Boolean(url?.trim()) && !brokenUrls.value[url]
+              );
               const hasJobNotes = Boolean(job.notes?.trim());
               const hasCompletionNotes = Boolean(job.completed_notes?.trim());
 
@@ -199,13 +200,13 @@ export const JobHistoryModal = component$<JobHistoryModalProps>(({
                     )}
                   </div>
 
-                  {images.length > 0 && (
+                  {validImages.length > 0 && (
                     <div class="flex flex-col gap-2">
                       <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400">
                         Completion Images
                       </h4>
                       <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                        {images.map((url, idx) => (
+                        {validImages.map((url, idx) => (
                           <a
                             key={url}
                             href={url}
@@ -218,6 +219,9 @@ export const JobHistoryModal = component$<JobHistoryModalProps>(({
                               alt={`Job ${job.id} photo ${idx + 1}`}
                               loading="lazy"
                               decoding="async"
+                              onError$={() => {
+                                brokenUrls.value = { ...brokenUrls.value, [url]: true };
+                              }}
                               class="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
                             />
                           </a>
