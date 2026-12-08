@@ -93,6 +93,8 @@ func (h *JobHandler) Create(c *fiber.Ctx) error {
 
 	if req.RepeatOccurrences < 0 {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Repeat occurrences cannot be negative"})
+	} else if req.RepeatOccurrences > 52 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Repeat occurrences cannot be greater than 52"})
 	}
 
 	ids, err := h.service.CreateJob(
