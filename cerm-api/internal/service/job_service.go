@@ -85,7 +85,8 @@ func (s *jobService) CreateJob(
 		return nil, fmt.Errorf("invalid repeat occurrences: cannot be negative")
 	}
 	if repeatInterval != "" && repeatInterval != enums.RepeatNone &&
-		repeatInterval != enums.RepeatWeekly && repeatInterval != enums.RepeatMonthly {
+		repeatInterval != enums.RepeatWeekly && repeatInterval != enums.RepeatBiweekly &&
+		repeatInterval != enums.RepeatMonthly {
 		return nil, fmt.Errorf("invalid repeat interval: %q", repeatInterval)
 	}
 

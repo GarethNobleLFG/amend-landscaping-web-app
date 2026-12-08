@@ -22,6 +22,8 @@ func AdvanceTime(t *time.Time, interval enums.RepeatInterval, step int) *time.Ti
 	switch interval {
 	case enums.RepeatWeekly:
 		next = copied.AddDate(0, 0, step*7)
+	case enums.RepeatBiweekly:
+		next = copied.AddDate(0, 0, step*14)
 	case enums.RepeatMonthly:
 		next = copied.AddDate(0, step, 0)
 	default:

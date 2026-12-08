@@ -4,7 +4,7 @@ import { resolveBrowserApiBase } from "~/utils/resolve-browser-api-base";
 
 const API_BASE = import.meta.env.PUBLIC_CERM_API_URL ?? "http://cerm-api:8080";
 
-export type RepeatInterval = "" | "none" | "weekly" | "monthly";
+export type RepeatInterval = "" | "none" | "weekly" | "monthly" | "biweekly";
 
 export interface JobProfile {
   id: number;
@@ -226,7 +226,7 @@ export const useCreateJob = globalAction$(
     notes: z.string().optional().nullable(),
     services_requested: z.union([z.record(z.boolean()), z.string()]).optional().nullable(),
     draft: z.coerce.boolean().optional().default(false),
-    repeat_interval: z.enum(["", "none", "weekly", "monthly"]).optional().default(""),
+    repeat_interval: z.enum(["", "none", "weekly", "monthly", "biweekly"]).optional().default(""),
     repeat_occurrences: z.coerce.number().int().min(0, "Repeat occurrences cannot be negative").optional().default(0),
   })
 );

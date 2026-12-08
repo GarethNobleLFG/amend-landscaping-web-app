@@ -146,7 +146,7 @@ export const CreateModal = component$(({
     selectedServices.value = nextServices;
   });
 
-  const isRepeating = repeatInterval.value === "weekly" || repeatInterval.value === "monthly";
+  const isRepeating = repeatInterval.value === "weekly" || repeatInterval.value === "monthly" || repeatInterval.value === "biweekly";
 
   const handleSubmit = $(async () => {
     if (isSubmitting.value) return;
@@ -167,7 +167,7 @@ export const CreateModal = component$(({
     }
 
     const activeRepeatInterval: RepeatInterval =
-      repeatInterval.value === "weekly" || repeatInterval.value === "monthly"
+      repeatInterval.value === "weekly" || repeatInterval.value === "monthly" || repeatInterval.value === "biweekly"
         ? repeatInterval.value
         : "";
 
@@ -456,6 +456,7 @@ export const CreateModal = component$(({
               >
                 <option value="">Does not repeat</option>
                 <option value="weekly">Weekly</option>
+                <option value="biweekly">Bi-Weekly</option>
                 <option value="monthly">Monthly</option>
               </select>
             </div>

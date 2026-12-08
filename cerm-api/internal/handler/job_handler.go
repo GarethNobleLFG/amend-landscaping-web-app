@@ -86,8 +86,9 @@ func (h *JobHandler) Create(c *fiber.Ctx) error {
 
 	repeatInterval := enums.RepeatInterval(strings.ToLower(strings.TrimSpace(string(req.RepeatInterval))))
 	if repeatInterval != "" && repeatInterval != enums.RepeatNone &&
-		repeatInterval != enums.RepeatWeekly && repeatInterval != enums.RepeatMonthly {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid repeat interval. Use weekly or monthly"})
+		repeatInterval != enums.RepeatWeekly && repeatInterval != enums.RepeatBiweekly &&
+		repeatInterval != enums.RepeatMonthly {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid repeat interval"})
 	}
 
 	if req.RepeatOccurrences < 0 {
