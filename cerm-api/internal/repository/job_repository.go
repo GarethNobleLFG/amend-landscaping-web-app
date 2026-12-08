@@ -44,6 +44,7 @@ type JobWithProfile struct {
 	Notes                  *string         `json:"notes,omitempty"`
 	CustomerSubmittedNotes *string         `json:"customer_submitted_notes,omitempty"`
 	CompletedNotes         *string         `json:"completed_notes,omitempty"`
+	CompletionImages       []string        `json:"completion_images"`
 	ServicesRequested      json.RawMessage `json:"services_requested"`
 	Draft                  bool            `json:"draft"`
 }
@@ -54,7 +55,7 @@ func NewJobRepository(db *sql.DB) JobRepository {
 
 const jobSelectColumns = `
 	id, team_id, name, email, phone_number, address, job_payout,
-	scheduled_day, start_time, end_time, notes, customer_submitted_notes, completed_notes, services_requested, draft
+	scheduled_day, start_time, end_time, notes, customer_submitted_notes, completed_notes, completion_images, services_requested, draft
 `
 
 type rowScanner interface {
@@ -77,10 +78,17 @@ func scanJobRow(scanner rowScanner) (JobWithProfile, error) {
 		&res.Notes,
 		&res.CustomerSubmittedNotes,
 		&res.CompletedNotes,
+		pq.Array(&res.CompletionImages),
 		&res.ServicesRequested,
 		&res.Draft,
 	)
-	return res, err
+	if err != nil {
+		return res, err
+	}
+	if res.CompletionImages == nil {
+		res.CompletionImages = []string{}
+	}
+	return res, nil
 }
 
 // Create inserts a new job record and returns its generated ID
@@ -259,9 +267,10 @@ func (r *jobRepo) Update(ctx context.Context, job *model.Job) error {
 		    notes = $10,
 		    customer_submitted_notes = $11,
 		    completed_notes = $12,
-		    services_requested = $13,
-		    draft = $14
-		WHERE id = $15
+		    completion_images = $13,
+		    services_requested = $14,
+		    draft = $15
+		WHERE id = $16
 	`
 	result, err := r.db.ExecContext(
 		ctx,
@@ -278,6 +287,7 @@ func (r *jobRepo) Update(ctx context.Context, job *model.Job) error {
 		job.Notes,
 		job.CustomerSubmittedNotes,
 		job.CompletedNotes,
+		pq.Array(job.CompletionImages),
 		job.ServicesRequested,
 		job.Draft,
 		job.ID,

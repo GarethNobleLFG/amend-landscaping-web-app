@@ -102,8 +102,12 @@ export const ViewModal = component$<ViewModalProps>(({
   return (
     <>
       <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs overflow-y-auto">
-        {/* Main View Modal Wrapper (Always stays centered and locked at max-w-2xl) */}
-        <div class="relative max-w-2xl w-full my-auto">
+        {/* Centers the combined ViewModal + CompletedDetailsCard group on lg screens when completed */}
+        <div
+          class={`relative max-w-2xl w-full my-auto transition-transform ${
+            isCompleted ? "lg:-translate-x-[calc(10rem+0.5rem)]" : ""
+          }`}
+        >
           {/* Main View Modal Card */}
           <div class="bg-white rounded-3xl w-full p-8 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto">
             <button
