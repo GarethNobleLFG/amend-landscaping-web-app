@@ -153,6 +153,7 @@ func (r *postgresJobProfileRepo) GetAllApprovedWithLatestJob(
                    job_profile_id,
                    scheduled_day
             FROM jobs
+            WHERE COALESCE(draft, false) = false
             ORDER BY job_profile_id, id DESC
         )
         SELECT jp.id, jp.name, jp.email, jp.phone_number, jp.address, jp.city,
@@ -278,6 +279,7 @@ func (r *postgresJobProfileRepo) SearchApprovedByNameWithLatestJob(
 			       job_profile_id,
 			       scheduled_day
 			FROM jobs
+			WHERE COALESCE(draft, false) = false
 			ORDER BY job_profile_id, id DESC
 		)
 		SELECT jp.id, jp.name, jp.email, jp.phone_number, jp.address, jp.city,
