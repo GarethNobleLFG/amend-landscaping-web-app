@@ -4,12 +4,16 @@ import type { Team } from "~/hooks/teams-handling";
 import { IconX, IconEdit, IconTrash } from "../../../../components/ui/icons";
 import { CompletedDetailsCard } from "./completed-details-card";
 import { MarkCompleteModal } from "./mark-complete-modal";
+import { useNotification } from "~/components/ui/notification-toast";
+import { parseServices } from "~/utils/service-utils";
+import { ServicesList } from "~/components/ui/services-list";
 
 interface ViewModalProps {
   job: Job;
   teamsMap: Map<number, Team>;
   deleteAction: any;
   updateAction?: any;
+  unDraftAction?: any;
   onClose$: PropFunction<() => void>;
   onEdit$: PropFunction<(job: Job) => void>;
 }
@@ -19,84 +23,124 @@ export const ViewModal = component$<ViewModalProps>(({
   teamsMap,
   deleteAction,
   updateAction,
+  unDraftAction,
   onClose$,
   onEdit$,
 }) => {
   const isDeleting = useSignal(false);
+  const isUnDrafting = useSignal(false);
   const errorMessage = useSignal("");
   const isMarkCompleteOpen = useSignal(false);
+  const notify = useNotification();
 
-  const profile = job.job_profile || {};
-  const isCommercial = Boolean((profile as any).is_commercial);
-  const isCompleted = Boolean(job.completed);
-
-  const hasAddress = (profile as any).address || (profile as any).city || (profile as any).state || (profile as any).zip;
-  const fullAddress = hasAddress
-    ? `${(profile as any).address || ""}, ${(profile as any).city || ""} ${(profile as any).state || ""} ${(profile as any).zip || ""}`.trim()
-    : "N/A";
+  const isDraft = Boolean(job.draft);
+  const isCompleted = Boolean(job.end_time);
+  const customerName = job.name?.trim() || `Job #${job.id}`;
+  const fullAddress = job.address?.trim() ? job.address : "N/A";
 
   const team = job.team_id ? teamsMap.get(job.team_id) : null;
-  const teamColor = team?.team_color || "#3B82F6";
+  const teamColor = team?.team_color || "#000000ff";
 
-  const servicesObj = (profile as any).services_requested || (profile as any).services || (profile as any).requested_services || {};
-  const activeServices: string[] = typeof servicesObj === "object" && servicesObj !== null
-    ? Object.entries(servicesObj)
-        .filter(([_, isEnabled]) => Boolean(isEnabled))
-        .map(([serviceName]) => serviceName)
-    : [];
+  const resolvedServices = parseServices(job.services_requested);
+
+  const handleUnDraft = $(async () => {
+    if (!unDraftAction || isUnDrafting.value || isDeleting.value) return;
+    isUnDrafting.value = true;
+    errorMessage.value = "";
+    notify.loading("Publishing draft job...");
+    onClose$();
+
+    try {
+      const res = await unDraftAction.submit({ id: job.id });
+      const isOk = res?.status === 200 || res?.value?.success;
+
+      if (isOk) {
+        notify.success("Draft published!");
+      } else {
+        const msg = res?.value?.message || "Failed to publish draft job";
+        errorMessage.value = msg;
+        notify.error(msg);
+      }
+    } catch {
+      const msg = "Network error. Please try again.";
+      errorMessage.value = msg;
+      notify.error(msg);
+    } finally {
+      isUnDrafting.value = false;
+    }
+  });
 
   const handleDelete = $(async () => {
     if (isDeleting.value) return;
     isDeleting.value = true;
     errorMessage.value = "";
+    notify.loading("Deleting scheduled job...");
+    onClose$();
 
     try {
       const res = await deleteAction.submit({ id: job.id });
       const isOk = res?.status === 200 || res?.value?.success;
 
       if (isOk) {
-        onClose$();
+        notify.success("Job deleted successfully!");
       } else {
-        isDeleting.value = false;
-        errorMessage.value = res?.value?.message || "Failed to delete job";
+        const msg = res?.value?.message || "Failed to delete job";
+        errorMessage.value = msg;
+        notify.error(msg);
       }
     } catch {
+      const msg = "Network error. Please try again.";
+      errorMessage.value = msg;
+      notify.error(msg);
+    } finally {
       isDeleting.value = false;
-      errorMessage.value = "Network error. Please try again.";
     }
   });
 
+  const isBusy = isDeleting.value || isUnDrafting.value;
+
   return (
     <>
-      <div class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/40 backdrop-blur-xs overflow-y-auto">
-        {/* Compact balanced container */}
-        <div class="flex flex-col lg:flex-row items-stretch lg:items-start gap-4 max-w-4xl w-full max-h-[90vh]">
-          {/* Main View Modal */}
-          <div class="bg-white rounded-3xl flex-1 p-6 sm:p-7 shadow-2xl border border-slate-100 relative max-h-[90vh] overflow-y-auto">
+      <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs overflow-y-auto">
+        {/* Centers the combined ViewModal + CompletedDetailsCard group on lg screens when completed */}
+        <div
+          class={`relative max-w-2xl w-full my-auto transition-transform ${
+            isCompleted ? "lg:-translate-x-[calc(10rem+0.5rem)]" : ""
+          }`}
+        >
+          {/* Main View Modal Card */}
+          <div class="bg-white rounded-3xl w-full p-8 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto">
             <button
               onClick$={onClose$}
-              disabled={isDeleting.value}
-              class="absolute top-4 right-4 p-2 rounded-xl text-gray-400 hover:text-gray-600 hover:bg-slate-100 transition-all disabled:opacity-50 cursor-pointer"
+              disabled={isBusy}
+              class="absolute top-3.5 right-3.5 p-2 rounded-xl text-gray-400 hover:text-gray-600 hover:bg-slate-100 transition-all disabled:opacity-50 cursor-pointer"
               title="Close Modal"
             >
               <IconX class="w-5 h-5" />
             </button>
 
             {errorMessage.value && (
-              <div class="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700">
+              <div class="mb-6 p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700">
                 {errorMessage.value}
               </div>
             )}
 
-            {/* Header: Preserves full original 2xl title */}
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 pb-3.5 border-b border-slate-100 pr-8">
+            {/* Header with Name & Team Color/Schedule Badge */}
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-100 pr-8">
               <div>
-                <span class="text-xs font-bold uppercase tracking-wider text-gray-400">
-                  {isCommercial ? "Commercial Job" : "Job"}
-                </span>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold uppercase tracking-wider text-gray-400">
+                    Scheduled Job
+                  </span>
+                  {isDraft && (
+                    <span class="inline-flex items-center px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide rounded-full bg-amber-100 text-amber-800 border border-amber-300">
+                      Draft
+                    </span>
+                  )}
+                </div>
                 <div class="flex items-center gap-2.5 mt-0.5">
-                  <h3 class={`text-2xl font-extrabold ${isCompleted ? "line-through text-gray-400" : "text-gray-900"}`}>
-                    {(profile as any).name || `Profile #${job.job_profile_id}`}
+                  <h3 class={`text-2xl font-extrabold break-words ${isCompleted ? "line-through text-gray-400" : "text-gray-900"}`}>
+                    {customerName}
                   </h3>
                 </div>
               </div>
@@ -105,7 +149,7 @@ export const ViewModal = component$<ViewModalProps>(({
                   class="inline-flex items-center px-3 py-1 text-xs font-bold rounded-full text-white shadow-xs"
                   style={{ backgroundColor: teamColor }}
                 >
-                  {team ? team.name : "Unassigned Team"}
+                  {team ? team.name : "Team no longer exists"}
                 </span>
                 <span class="inline-flex items-center px-3 py-1 text-xs font-bold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60 shadow-xs">
                   {job.scheduled_day ? new Date(job.scheduled_day).toLocaleDateString() : "N/A"}
@@ -113,101 +157,106 @@ export const ViewModal = component$<ViewModalProps>(({
               </div>
             </div>
 
-            {/* Information Grid: Preserved text-sm text with tighter gap */}
-            <div class="mb-5">
+            {isDraft && (
+              <div class="mb-6 p-3.5 bg-amber-50 border border-amber-200/80 rounded-2xl flex items-center justify-between gap-3 flex-wrap">
+                <p class="text-xs font-medium text-amber-900">
+                  This job is currently saved as a draft. Publish it to mark it active. Warning: this cannot be undone and will alert team if done in current work week.
+                </p>
+                {unDraftAction && (
+                  <button
+                    type="button"
+                    onClick$={handleUnDraft}
+                    disabled={isBusy}
+                    class="px-3.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all disabled:opacity-50 cursor-pointer"
+                  >
+                    {isUnDrafting.value ? "Publishing..." : "Publish Draft"}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Information Section */}
+            <div class="mb-6">
               <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2.5">
-                {isCommercial ? "Company Information" : "Information"}
+                Job Snapshot Details
               </h4>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 bg-slate-50 p-4 rounded-2xl border border-slate-200/60 text-sm">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200/60 text-sm">
                 <div>
-                  <span class="block text-xs font-semibold text-gray-500 mb-0.5">
-                    {isCommercial ? "Company Contact Email" : "Email"}
-                  </span>
-                  <span class="text-gray-900 font-medium break-all">{(profile as any).email || "N/A"}</span>
+                  <span class="block text-xs font-semibold text-gray-500 mb-0.5">Email</span>
+                  <span class="text-gray-900 font-medium break-all">{job.email || "N/A"}</span>
                 </div>
                 <div>
-                  <span class="block text-xs font-semibold text-gray-500 mb-0.5">
-                    {isCommercial ? "Business Phone" : "Phone Number"}
-                  </span>
-                  <span class="text-gray-900 font-medium">{(profile as any).phone_number || "N/A"}</span>
+                  <span class="block text-xs font-semibold text-gray-500 mb-0.5">Phone Number</span>
+                  <span class="text-gray-900 font-medium">{job.phone_number || "N/A"}</span>
                 </div>
                 <div class="sm:col-span-2">
-                  <span class="block text-xs font-semibold text-gray-500 mb-0.5">
-                    {isCommercial ? "Facility / Service Address" : "Address"}
-                  </span>
-                  <span class="text-gray-900 font-medium">{fullAddress}</span>
+                  <span class="block text-xs font-semibold text-gray-500 mb-0.5">Address</span>
+                  <span class="text-gray-900 font-medium break-words">{fullAddress}</span>
                 </div>
                 <div>
-                  <span class="block text-xs font-semibold text-gray-500 mb-0.5">Referral Info</span>
-                  <span class="text-gray-900 font-medium">{(profile as any).referral_info || "N/A"}</span>
-                </div>
-                <div>
-                  <span class="block text-xs font-semibold text-gray-500 mb-0.5">
-                    {isCommercial ? "Contract Value" : "Average Job Payout"}
-                  </span>
+                  <span class="block text-xs font-semibold text-gray-500 mb-0.5">Job Payout</span>
                   <span class="text-gray-900 font-medium">
-                    {(profile as any).job_payout != null
-                      ? `$${Number((profile as any).job_payout).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                    {job.job_payout != null
+                      ? `$${Number(job.job_payout).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                       : "N/A"}
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* Requested Services: Preserved text-sm with compact vertical padding */}
-            <div class="mb-5">
+            {/* Requested Services Section (Refactored Shared Component) */}
+            <div class="mb-6">
+              <ServicesList
+                services={resolvedServices}
+                title="Requested Services for This Job"
+              />
+            </div>
+
+            {/* Customer Submitted Notes Section */}
+            <div class="mb-6">
               <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2.5">
-                Requested Services
+                Customer Submitted Notes
               </h4>
-              <div class="bg-slate-50 p-3.5 sm:p-4 rounded-2xl border border-slate-200/60 text-sm">
-                {activeServices.length > 0 ? (
-                  <ul class="space-y-1.5">
-                    {activeServices.map((service, idx) => (
-                      <li key={idx} class="flex items-center gap-2.5 text-gray-900 font-medium">
-                        <span class="w-1.5 h-1.5 rounded-full bg-green-600 flex-shrink-0" />
-                        <span>{service}</span>
-                      </li>
-                    ))}
-                  </ul>
+              <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/60">
+                {job.customer_submitted_notes ? (
+                  <p class="text-sm text-gray-700 whitespace-pre-wrap break-words">
+                    {job.customer_submitted_notes}
+                  </p>
                 ) : (
-                  <span class="text-gray-500 italic text-sm">No services selected</span>
+                  <p class="text-sm text-gray-400 italic whitespace-pre-wrap break-words">
+                    Customer submitted no notes.
+                  </p>
                 )}
               </div>
             </div>
 
-            {/* Notes Sections */}
-            <div class="flex flex-col gap-3 mb-6">
-              <div class="bg-slate-50 p-3.5 sm:p-4 rounded-2xl border border-slate-200/60">
-                <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-1.5">
-                  Job Notes
-                </h4>
-                <p class="text-sm text-gray-700 whitespace-pre-wrap">{job.notes || "N/A"}</p>
-              </div>
-              <div class="bg-slate-50 p-3.5 sm:p-4 rounded-2xl border border-slate-200/60">
-                <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-1.5">
-                  {isCommercial ? "Commercial Client Notes" : "Customer Submitted Notes"}
-                </h4>
-                <p class="text-sm text-gray-700 whitespace-pre-wrap">{(profile as any).description || "N/A"}</p>
+            {/* Job Notes Section */}
+            <div class="mb-6">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2.5">
+                Job Notes
+              </h4>
+              <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/60">
+                <p class="text-sm text-gray-700 whitespace-pre-wrap break-words">{job.notes || "N/A"}</p>
               </div>
             </div>
 
             {/* Footer Actions */}
-            <div class="flex items-center justify-between pt-4 border-t border-slate-100 flex-wrap gap-2">
+            <div class="flex items-center justify-between pt-4 border-t border-slate-100 flex-wrap gap-3">
               <button
                 type="button"
                 onClick$={onClose$}
-                disabled={isDeleting.value}
-                class="px-4.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-gray-700 text-sm font-semibold rounded-xl transition-all cursor-pointer"
+                disabled={isBusy}
+                class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-gray-700 text-sm font-semibold rounded-xl transition-all cursor-pointer"
               >
                 Close
               </button>
 
-              <div class="flex items-center gap-2 flex-wrap">
-                {!isCompleted && updateAction && (
+              <div class="flex items-center gap-2.5 flex-wrap">
+                {!isDraft && !isCompleted && updateAction && (
                   <button
                     type="button"
                     onClick$={() => (isMarkCompleteOpen.value = true)}
-                    disabled={isDeleting.value}
+                    disabled={isBusy}
                     class="px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white text-sm font-bold rounded-xl shadow-sm ring-2 ring-green-500/20 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
                   >
                     <span>✓ Mark Complete</span>
@@ -220,7 +269,7 @@ export const ViewModal = component$<ViewModalProps>(({
                     onClose$();
                     onEdit$(job);
                   }}
-                  disabled={isDeleting.value}
+                  disabled={isBusy}
                   class="px-4.5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold rounded-xl shadow-sm ring-2 ring-emerald-600/20 active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
                 >
                   <IconEdit class="w-4 h-4" />
@@ -230,7 +279,7 @@ export const ViewModal = component$<ViewModalProps>(({
                 <button
                   type="button"
                   onClick$={handleDelete}
-                  disabled={isDeleting.value}
+                  disabled={isBusy}
                   class="px-4 py-2.5 bg-red-50 hover:bg-red-100 text-red-600 text-sm font-semibold rounded-xl transition-all flex items-center gap-2 disabled:opacity-50 cursor-pointer"
                 >
                   <IconTrash class="w-4 h-4" />
@@ -241,7 +290,11 @@ export const ViewModal = component$<ViewModalProps>(({
           </div>
 
           {/* Right-Side Completed Details Card */}
-          {isCompleted && <CompletedDetailsCard job={job} />}
+          {isCompleted && (
+            <div class="mt-4 lg:mt-0 lg:absolute lg:left-[calc(100%+1rem)] lg:top-0 lg:w-80 w-full pointer-events-auto">
+              <CompletedDetailsCard job={job} />
+            </div>
+          )}
         </div>
       </div>
 

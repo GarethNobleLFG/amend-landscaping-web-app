@@ -1,11 +1,15 @@
 import { component$, useSignal, $ } from "@builder.io/qwik";
-import { useUpdateJob } from "~/hooks/job-handling";
+import { useSetStartTime, completeTeamJobWithImages } from "~/hooks/job-handling";
+import { useNotification } from "~/components/ui/notification-toast";
 import { CardHeader } from "./card-header";
 import { CardDetails } from "./card-details";
 import { CompleteJobModal } from "./complete-job-modal";
+import { parseServices } from "~/utils/service-utils";
 
-export interface JobProfile {
-  id?: number | null;
+export interface JobRecord {
+  id?: number | string | null;
+  job_profile_id?: number | null;
+  team_id?: number | null;
   name?: string | null;
   email?: string | null;
   phone_number?: string | null;
@@ -13,23 +17,17 @@ export interface JobProfile {
   city?: string | null;
   state?: string | null;
   zip?: string | null;
-  services_requested?: Record<string, boolean> | string | null;
   is_commercial?: boolean | null;
   description?: string | null;
-  [key: string]: any;
-}
-
-export interface JobRecord {
-  id?: number | string | null;
-  job_profile_id?: number | null;
-  team_id?: number | null;
+  job_payout?: number | null;
   scheduled_day?: string | null;
   start_time?: string | null;
   end_time?: string | null;
-  completed?: boolean | null;
   notes?: string | null;
+  customer_submitted_notes?: string | null;
   completed_notes?: string | null;
-  job_profile?: JobProfile | null;
+  completion_images?: string[] | null;
+  services_requested?: Record<string, boolean> | string | null;
   [key: string]: any;
 }
 
@@ -46,15 +44,15 @@ export const DailyJobsCard = component$<DailyJobsCardProps>(({ job, isTeamLead =
 
   const localStartTime = useSignal<string | null>(job.start_time ?? null);
   const localEndTime = useSignal<string | null>(job.end_time ?? null);
-  const localCompleted = useSignal<boolean>(Boolean(job.completed));
   const localCompletedNotes = useSignal<string | null>(job.completed_notes ?? null);
+  const localCompletionImages = useSignal<string[] | null>(job.completion_images ?? null);
 
-  const updateJobAction = useUpdateJob();
+  const setStartTimeAction = useSetStartTime();
+  const notify = useNotification();
 
-  const profile = job.job_profile;
-  const isCommercial = Boolean(profile?.is_commercial);
-  const isCompleted = localCompleted.value;
-  const isJobRunning = Boolean(localStartTime.value && !isCompleted);
+  const isCommercial = Boolean(job.is_commercial);
+  const isCompleted = Boolean(localEndTime.value);
+  const isJobRunning = Boolean(localStartTime.value && !localEndTime.value);
 
   const getDurationString = (start?: string | null, end?: string | null) => {
     if (!start || !end) return null;
@@ -72,14 +70,13 @@ export const DailyJobsCard = component$<DailyJobsCardProps>(({ job, isTeamLead =
 
   const durationStr = getDurationString(localStartTime.value, localEndTime.value);
 
-  const getFullAddress = (p?: JobProfile | null) => {
-    if (!p) return "";
-    return [p.address, p.city, p.state, p.zip]
+  const getFullAddress = (j: JobRecord) => {
+    return [j.address, j.city, j.state, j.zip]
       .filter((v): v is string => Boolean(v && typeof v === "string" && v.trim() !== ""))
       .join(", ");
   };
 
-  const fullAddress = getFullAddress(profile);
+  const fullAddress = getFullAddress(job);
 
   const copyAddress$ = $(async (e: Event) => {
     e.stopPropagation();
@@ -95,27 +92,33 @@ export const DailyJobsCard = component$<DailyJobsCardProps>(({ job, isTeamLead =
 
   const handleStartJob$ = $(async (e: Event) => {
     e.stopPropagation();
-    if (!job.id || !job.job_profile_id || !job.scheduled_day || isSubmitting.value) return;
+    if (isSubmitting.value) return;
 
-    const cleanDay = job.scheduled_day.split("T")[0];
-    const nowIso = new Date().toISOString();
+    if (!job.id) {
+      notify.error("Cannot start job: missing job ID.");
+      return;
+    }
+
+    const now = new Date().toISOString();
 
     isSubmitting.value = true;
+    notify.loading("Starting job...");
     try {
-      const res = await updateJobAction.submit({
+      const res = await setStartTimeAction.submit({
         id: Number(job.id),
-        job_profile_id: Number(job.job_profile_id),
-        team_id: job.team_id ? Number(job.team_id) : null,
-        scheduled_day: cleanDay,
-        start_time: nowIso,
-        end_time: localEndTime.value ?? null,
-        completed: false,
-        notes: job.notes ?? null,
+        start_time: now,
       });
 
       if (res.status === 200 || res.value?.success) {
-        localStartTime.value = nowIso;
+        localStartTime.value = res.value?.start_time ?? now;
+        localEndTime.value = null;
+        notify.success("Job started!");
+      } else {
+        notify.error(res.value?.message || "Failed to start job.");
       }
+    } catch (err) {
+      console.error("Error starting job:", err);
+      notify.error("An unexpected error occurred while starting the job.");
     } finally {
       isSubmitting.value = false;
     }
@@ -126,61 +129,45 @@ export const DailyJobsCard = component$<DailyJobsCardProps>(({ job, isTeamLead =
     isCompleteModalOpen.value = true;
   });
 
-  const handleConfirmCompletion$ = $(async (notes: string) => {
-    if (!job.id || !job.job_profile_id || !job.scheduled_day) return false;
+  const handleConfirmCompletion$ = $(async (notes: string, files: File[]) => {
+    if (!job.id) return false;
 
-    const cleanDay = job.scheduled_day.split("T")[0];
-    const nowIso = new Date().toISOString();
+    const now = new Date().toISOString();
+    const trimmedNotes = notes.trim() || null;
 
-    const res = await updateJobAction.submit({
+    const payload = await completeTeamJobWithImages({
       id: Number(job.id),
-      job_profile_id: Number(job.job_profile_id),
-      team_id: job.team_id ? Number(job.team_id) : null,
-      scheduled_day: cleanDay,
-      start_time: localStartTime.value ?? nowIso,
-      end_time: nowIso,
-      completed: true,
-      notes: job.notes ?? null,
-      completed_notes: notes || null,
+      endTime: now,
+      completedNotes: trimmedNotes,
+      files,
     });
 
-    const isOk = res.status === 200 || res.value?.success;
-    if (isOk) {
-      localEndTime.value = nowIso;
-      localCompleted.value = true;
-      localCompletedNotes.value = notes || null;
-      return true;
+    if (payload?.success) {
+      const resolvedEndTime = payload.end_time ?? now;
+      if (!localStartTime.value) {
+        localStartTime.value = resolvedEndTime;
+      }
+      localEndTime.value = resolvedEndTime;
+      localCompletedNotes.value = trimmedNotes;
+      if (Array.isArray(payload.completion_images)) {
+        localCompletionImages.value = payload.completion_images;
+      }
+      return { status: 200, value: payload };
     }
-    return false;
+
+    return {
+      status: 400,
+      value: payload ?? { message: "Failed to complete job." },
+    };
   });
 
-  const servicesObj =
-    profile?.services_requested ||
-    (profile as any)?.services ||
-    (profile as any)?.requested_services ||
-    {};
-
-  const activeServices: string[] =
-    typeof servicesObj === "object" && servicesObj !== null
-      ? Object.entries(servicesObj).filter(([, v]) => Boolean(v)).map(([k]) => k)
-      : typeof servicesObj === "string"
-      ? (() => {
-          try {
-            const parsed = JSON.parse(servicesObj);
-            return typeof parsed === "object" && parsed !== null
-              ? Object.entries(parsed).filter(([, v]) => Boolean(v)).map(([k]) => k)
-              : [servicesObj];
-          } catch {
-            return [servicesObj];
-          }
-        })()
-      : [];
+  const resolvedServices = parseServices(job.services_requested);
 
   return (
     <>
       <div class={`w-full bg-white rounded-xl overflow-hidden border-0 shadow-none transition-opacity ${isCompleted ? "opacity-75" : ""}`}>
         <CardHeader
-          title={profile?.name || "Unnamed Job"}
+          title={job.name || "Unnamed Job"}
           isCompleted={isCompleted}
           isJobRunning={isJobRunning}
           durationStr={durationStr}
@@ -200,11 +187,11 @@ export const DailyJobsCard = component$<DailyJobsCardProps>(({ job, isTeamLead =
             startTime={localStartTime.value}
             endTime={localEndTime.value}
             isCommercial={isCommercial}
-            email={profile?.email}
-            phoneNumber={profile?.phone_number}
-            services={activeServices}
+            email={job.email}
+            phoneNumber={job.phone_number}
+            services={resolvedServices}
             jobNotes={job.notes}
-            clientNotes={profile?.description}
+            clientNotes={job.customer_submitted_notes ?? job.description}
           />
         )}
       </div>
@@ -212,7 +199,7 @@ export const DailyJobsCard = component$<DailyJobsCardProps>(({ job, isTeamLead =
       {/* Completion Modal */}
       {isCompleteModalOpen.value && (
         <CompleteJobModal
-          jobTitle={profile?.name || "Unnamed Job"}
+          jobTitle={job.name || "Unnamed Job"}
           onClose$={() => (isCompleteModalOpen.value = false)}
           onConfirm$={handleConfirmCompletion$}
         />

@@ -1,7 +1,7 @@
 import { component$, useComputed$, $ } from "@builder.io/qwik";
 import { useLocation, useNavigate } from "@builder.io/qwik-city";
-import { useJobsByWeekAndTeam, useUpdateJob, type Job } from "~/hooks/job-handling"; 
-import { useMyTeam } from "~/hooks/teams-handling"; 
+import { useJobsByWeekAndTeam, useSetStartTime, type Job } from "~/hooks/job-handling";
+import { useMyTeam } from "~/hooks/teams-handling";
 import { useAuthUser } from "~/hooks/user-auth";
 import { getESTDate, getMonday, parseLocalDate, formatDateISO } from "~/utils/date-utils";
 import { WeeklyHeader } from "./components/weekly-header";
@@ -10,7 +10,7 @@ import { DailyJobsCard } from "./components/daily-jobs-card";
 
 export { useMyTeam };
 export { useJobsByWeekAndTeam };
-export { useUpdateJob };
+export { useSetStartTime };
 
 export default component$(() => {
   const loc = useLocation();
@@ -85,7 +85,7 @@ export default component$(() => {
   return (
     <div class="min-h-screen bg-[#f3f6f9] px-2 py-3 sm:p-6 text-slate-800 font-sans">
       <div class="max-w-7xl mx-auto space-y-4 sm:space-y-6">
-        
+
         {/* Header */}
         <WeeklyHeader
           teamName={myTeamSignal.value?.name}
@@ -119,10 +119,10 @@ export default component$(() => {
         <div class="space-y-3 pt-2">
           {activeDayJobs.length > 0 ? (
             activeDayJobs.map((job: Job) => (
-              <DailyJobsCard 
-                key={job.id} 
-                job={job} 
-                isTeamLead={isTeamLead} 
+              <DailyJobsCard
+                key={job.id}
+                job={job}
+                isTeamLead={isTeamLead}
               />
             ))
           ) : (

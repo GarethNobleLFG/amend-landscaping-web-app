@@ -1,27 +1,51 @@
 import { component$, useSignal, useComputed$, useTask$, $ } from "@builder.io/qwik";
 import { useLocation, useNavigate } from "@builder.io/qwik-city";
-import { useJobsByMonth, useDeleteJob, useCreateJob, useUpdateJob, type Job } from "~/hooks/job-handling";
+import {
+  useJobsByMonth,
+  useDeleteJob,
+  useCreateJob,
+  useUpdateJob,
+  useUpdateSchedule,
+  useUnDraftJob,
+  type Job,
+} from "~/hooks/job-handling";
 import { useTeams, type Team } from "~/hooks/teams-handling";
-import { useApprovedProfiles } from "~/hooks/job-profile-handling";
+import { searchApprovedProfilesByName } from "~/hooks/job-profile-handling";
 import { CalendarHeader } from "./components/calendar-header";
 import { CalendarDayCell } from "./components/calendar-day-cell";
 import { CreateModal } from "./components/create-modal";
 import { EditModal } from "./components/edit-modal";
 import { buildMonthGrid } from "~/utils/calendar-utils";
+import { useAmendServices, type Service } from "~/hooks/amend-api-handling";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-export { useJobsByMonth, useTeams, useApprovedProfiles, useDeleteJob, useCreateJob, useUpdateJob };
+export {
+  useJobsByMonth,
+  useTeams,
+  useDeleteJob,
+  useCreateJob,
+  useUpdateJob,
+  useUpdateSchedule,
+  useUnDraftJob,
+  useAmendServices,
+};
 
 export default component$(() => {
   const loc = useLocation();
   const nav = useNavigate();
   const jobsLoader = useJobsByMonth();
   const teamsLoader = useTeams();
-  const profilesLoader = useApprovedProfiles();
   const deleteAction = useDeleteJob();
   const createAction = useCreateJob();
   const updateAction = useUpdateJob();
+  const updateScheduleAction = useUpdateSchedule();
+  const unDraftAction = useUnDraftJob();
+
+  const servicesLoader = useAmendServices();
+  const availableServices: Service[] = servicesLoader.value || [];
+
+  const selectedTeamId = useSignal<number | null>(null);
 
   // Modal states
   const creatingDateStr = useSignal<string | null>(null);
@@ -63,6 +87,9 @@ export default component$(() => {
     const map = new Map<string, typeof jobs>();
     for (const job of jobs) {
       if (!job?.scheduled_day) continue;
+      if (selectedTeamId.value !== null && job.team_id !== selectedTeamId.value) {
+        continue;
+      }
       const dateKey = job.scheduled_day.split("T")[0];
       if (!map.has(dateKey)) map.set(dateKey, []);
       map.get(dateKey)!.push(job);
@@ -102,11 +129,18 @@ export default component$(() => {
   });
 
   const teamsList = Array.isArray(teamsLoader.value) ? teamsLoader.value : [];
-  const profilesList = Array.isArray(profilesLoader.value) ? profilesLoader.value : [];
 
   return (
     <div class="max-w-7xl mx-auto px-3 sm:px-6 pt-2 pb-6">
-      <CalendarHeader currentDate={activeDate.value} teams={teamsList} onNavigate$={handleNavigate$} />
+      <CalendarHeader
+        currentDate={activeDate.value}
+        teams={teamsList}
+        selectedTeamId={selectedTeamId.value}
+        onSelectTeam$={$((teamId: number | null) => {
+          selectedTeamId.value = teamId;
+        })}
+        onNavigate$={handleNavigate$}
+      />
 
       <div class="grid grid-cols-7 mb-3 px-1">
         {WEEKDAYS.map((day) => (
@@ -132,6 +166,7 @@ export default component$(() => {
               teamsMap={teamsMap.value}
               deleteAction={deleteAction}
               updateAction={updateAction}
+              unDraftAction={unDraftAction}
               onEditJob$={(job) => {
                 editingJob.value = job;
               }}
@@ -142,22 +177,25 @@ export default component$(() => {
         })}
       </div>
 
-      {/* Render CreateModal when a date is selected */}
+      {/* CreateModal */}
       {creatingDateStr.value && (
         <CreateModal
           selectedDateStr={creatingDateStr.value}
-          profiles={profilesList}
           teams={teamsList}
+          availableServices={availableServices}
           createAction={createAction}
+          unDraftAction={unDraftAction}
+          searchProfiles$={searchApprovedProfilesByName}
           onClose$={() => (creatingDateStr.value = null)}
         />
       )}
 
-      {/* Render EditModal when editingJob is set */}
+      {/* EditModal */}
       {editingJob.value && (
         <EditModal
           job={editingJob.value}
-          updateAction={updateAction}
+          availableServices={availableServices}
+          updateAction={updateScheduleAction}
           onClose$={() => (editingJob.value = null)}
         />
       )}

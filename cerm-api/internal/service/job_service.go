@@ -2,45 +2,119 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"cerm-api/internal/model"
 	"cerm-api/internal/repository"
+	"cerm-api/pkg/utils"
 )
 
+const MaxCompletionImages = 3
+
+type CompletionImageInput struct {
+	Filename    string
+	ContentType string
+	Data        []byte
+}
+
 type JobService interface {
-	CreateJob(ctx context.Context, jobProfileID int64, teamID *int64, scheduledDay time.Time, startTime *time.Time, endTime *time.Time, completed bool, notes *string) (int64, error)
+	CreateJob(ctx context.Context, jobProfileID int64, teamID *int64, jobPayout *float64, scheduledDay time.Time, startTime *time.Time, endTime *time.Time, notes *string, servicesRequested json.RawMessage, draft bool) (int64, error)
 	GetJobByID(ctx context.Context, id int64) (*repository.JobWithProfile, error)
+	GetAllJobsByProfileId(ctx context.Context, jobProfileID int64) ([]repository.JobWithProfile, error)
 	GetAllJobs(ctx context.Context) ([]repository.JobWithProfile, error)
 	GetByMonthAndYear(ctx context.Context, month int, year int) ([]repository.JobWithProfile, error)
 	GetByWeekAndTeam(ctx context.Context, teamID int64, startDate time.Time, endDate time.Time) ([]repository.JobWithProfile, error)
-	UpdateJob(ctx context.Context, id int64, jobProfileID int64, teamID *int64, scheduledDay time.Time, startTime *time.Time, endTime *time.Time, completed bool, notes *string, completedNotes *string) error
+	UpdateJob(ctx context.Context, id int64, teamID *int64, name *string, email *string, phoneNumber *string, address *string, jobPayout *float64, scheduledDay time.Time, startTime *time.Time, endTime *time.Time, notes *string, customerSubmittedNotes *string, completedNotes *string, servicesRequested json.RawMessage, draft bool) error
+	UpdateSchedule(ctx context.Context, id int64, scheduledDay time.Time, notes *string, servicesRequested json.RawMessage) error
+	SetStartTime(ctx context.Context, id int64, startTime time.Time) error
+	SetEndTime(ctx context.Context, id int64, endTime time.Time, completedNotes *string, images []CompletionImageInput) ([]string, error)
+	UnSetDraft(ctx context.Context, id int64) error
 	DeleteJob(ctx context.Context, id int64) error
 }
 
 type jobService struct {
-	jobRepo repository.JobRepository
+	jobRepo        repository.JobRepository
+	jobProfileRepo JobProfileService
+	supabaseSvc    SupabaseService
 }
 
-func NewJobService(jobRepo repository.JobRepository) JobService {
-	return &jobService{jobRepo: jobRepo}
+func NewJobService(jobRepo repository.JobRepository, jobProfileRepo JobProfileService, supabaseSvc SupabaseService) JobService {
+	return &jobService{
+		jobRepo:        jobRepo,
+		jobProfileRepo: jobProfileRepo,
+		supabaseSvc:    supabaseSvc,
+	}
 }
 
-// CreateJob validates and creates a new job record
-func (s *jobService) CreateJob(ctx context.Context, jobProfileID int64, teamID *int64, scheduledDay time.Time, startTime *time.Time, endTime *time.Time, completed bool, notes *string) (int64, error) {
+// CreateJob looks up the JobProfile by jobProfileID and populates the snapshot fields on the Job
+func (s *jobService) CreateJob(
+	ctx context.Context,
+	jobProfileID int64,
+	teamID *int64,
+	jobPayout *float64,
+	scheduledDay time.Time,
+	startTime *time.Time,
+	endTime *time.Time,
+	notes *string,
+	servicesRequested json.RawMessage,
+	draft bool,
+) (int64, error) {
 	if jobProfileID <= 0 {
 		return 0, fmt.Errorf("invalid job profile ID")
 	}
+	if jobPayout != nil && *jobPayout < 0 {
+		return 0, fmt.Errorf("invalid job payout: cannot be negative")
+	}
+
+	profile, err := s.jobProfileRepo.GetJobProfileByID(ctx, jobProfileID)
+	if err != nil {
+		return 0, fmt.Errorf("service failed to fetch job profile: %w", err)
+	}
+	if profile == nil {
+		return 0, fmt.Errorf("job profile not found")
+	}
+
+	name := profile.Name
+	email := profile.Email
+	phoneNumber := profile.PhoneNumber
+	address := utils.FormatProfileAddress(profile.Address, profile.City, profile.State, profile.Zip)
+
+	var payoutCopy *float64
+	if jobPayout != nil {
+		val := *jobPayout
+		payoutCopy = &val
+	}
+
+	var customerSubmittedNotes *string
+	if profile.Description != nil {
+		descCopy := *profile.Description
+		customerSubmittedNotes = &descCopy
+	}
+
+	// If no per-job services were explicitly passed, default to the profile's requested services
+	resolvedServices := servicesRequested
+	if len(resolvedServices) == 0 && len(profile.ServicesRequested) > 0 {
+		resolvedServices = append(json.RawMessage(nil), profile.ServicesRequested...)
+	}
 
 	job := &model.Job{
-		JobProfileID: jobProfileID,
-		TeamID:       teamID,
-		ScheduledDay: scheduledDay,
-		StartTime:    startTime,
-		EndTime:      endTime,
-		Completed:    completed,
-		Notes:        notes,
+		JobProfileID:           jobProfileID,
+		TeamID:                 teamID,
+		Name:                   &name,
+		Email:                  &email,
+		PhoneNumber:            &phoneNumber,
+		Address:                &address,
+		JobPayout:              payoutCopy,
+		ScheduledDay:           scheduledDay,
+		StartTime:              startTime,
+		EndTime:                endTime,
+		Notes:                  notes,
+		CustomerSubmittedNotes: customerSubmittedNotes,
+		ServicesRequested:      resolvedServices,
+		Draft:                  draft,
 	}
 
 	id, err := s.jobRepo.Create(ctx, job)
@@ -51,7 +125,7 @@ func (s *jobService) CreateJob(ctx context.Context, jobProfileID int64, teamID *
 	return id, nil
 }
 
-// GetJobByID retrieves a single job by ID along with its profile
+// GetJobByID retrieves a single job by ID
 func (s *jobService) GetJobByID(ctx context.Context, id int64) (*repository.JobWithProfile, error) {
 	if id <= 0 {
 		return nil, fmt.Errorf("invalid job ID")
@@ -65,7 +139,21 @@ func (s *jobService) GetJobByID(ctx context.Context, id int64) (*repository.JobW
 	return job, nil
 }
 
-// GetAllJobs retrieves all scheduled jobs along with their profiles
+// GetAllJobsByProfileId retrieves all job records for a given job profile ID (including drafts)
+func (s *jobService) GetAllJobsByProfileId(ctx context.Context, jobProfileID int64) ([]repository.JobWithProfile, error) {
+	if jobProfileID <= 0 {
+		return nil, fmt.Errorf("invalid job profile ID")
+	}
+
+	jobs, err := s.jobRepo.GetAllJobsByProfileId(ctx, jobProfileID)
+	if err != nil {
+		return nil, fmt.Errorf("service failed to get jobs by profile id: %w", err)
+	}
+
+	return jobs, nil
+}
+
+// GetAllJobs retrieves all scheduled jobs
 func (s *jobService) GetAllJobs(ctx context.Context) ([]repository.JobWithProfile, error) {
 	jobs, err := s.jobRepo.GetAll(ctx)
 	if err != nil {
@@ -75,7 +163,7 @@ func (s *jobService) GetAllJobs(ctx context.Context) ([]repository.JobWithProfil
 	return jobs, nil
 }
 
-// GetJobsByMonthAndYear retrieves all jobs for a given month and year with validation and profiles
+// GetByMonthAndYear retrieves all jobs for a given month and year with validation
 func (s *jobService) GetByMonthAndYear(ctx context.Context, month int, year int) ([]repository.JobWithProfile, error) {
 	if month < 1 || month > 12 {
 		return nil, fmt.Errorf("invalid month: must be between 1 and 12")
@@ -106,29 +194,144 @@ func (s *jobService) GetByWeekAndTeam(ctx context.Context, teamID int64, startDa
 }
 
 // UpdateJob updates an existing job record
-func (s *jobService) UpdateJob(ctx context.Context, id int64, jobProfileID int64, teamID *int64, scheduledDay time.Time, startTime *time.Time, endTime *time.Time, completed bool, notes *string, completedNotes *string) error {
+func (s *jobService) UpdateJob(ctx context.Context, id int64, teamID *int64, name *string, email *string, phoneNumber *string, address *string, jobPayout *float64, scheduledDay time.Time, startTime *time.Time, endTime *time.Time, notes *string, customerSubmittedNotes *string, completedNotes *string, servicesRequested json.RawMessage, draft bool) error {
 	if id <= 0 {
 		return fmt.Errorf("invalid job ID")
 	}
-	if jobProfileID <= 0 {
-		return fmt.Errorf("invalid job profile ID")
+	if jobPayout != nil && *jobPayout < 0 {
+		return fmt.Errorf("invalid job payout: cannot be negative")
 	}
 
 	job := &model.Job{
-		ID:             id,
-		JobProfileID:   jobProfileID,
-		TeamID:         teamID,
-		ScheduledDay:   scheduledDay,
-		StartTime:      startTime,
-		EndTime:        endTime,
-		Completed:      completed,
-		Notes:          notes,
-		CompletedNotes: completedNotes,
+		ID:                     id,
+		TeamID:                 teamID,
+		Name:                   name,
+		Email:                  email,
+		PhoneNumber:            phoneNumber,
+		Address:                address,
+		JobPayout:              jobPayout,
+		ScheduledDay:           scheduledDay,
+		StartTime:              startTime,
+		EndTime:                endTime,
+		Notes:                  notes,
+		CustomerSubmittedNotes: customerSubmittedNotes,
+		CompletedNotes:         completedNotes,
+		ServicesRequested:      servicesRequested,
+		Draft:                  draft,
 	}
 
 	err := s.jobRepo.Update(ctx, job)
 	if err != nil {
 		return fmt.Errorf("service failed to update job: %w", err)
+	}
+
+	return nil
+}
+
+// UpdateSchedule updates scheduled_day, notes, and services_requested without altering time tracking fields
+func (s *jobService) UpdateSchedule(
+	ctx context.Context,
+	id int64,
+	scheduledDay time.Time,
+	notes *string,
+	servicesRequested json.RawMessage,
+) error {
+	if id <= 0 {
+		return fmt.Errorf("invalid job ID")
+	}
+	if scheduledDay.IsZero() {
+		return fmt.Errorf("scheduled day is required")
+	}
+
+	var normalizedNotes *string
+	if notes != nil {
+		trimmed := strings.TrimSpace(*notes)
+		if trimmed != "" {
+			normalizedNotes = &trimmed
+		}
+	}
+
+	if err := s.jobRepo.UpdateSchedule(ctx, id, scheduledDay, normalizedNotes, servicesRequested); err != nil {
+		return fmt.Errorf("service failed to update job schedule: %w", err)
+	}
+
+	return nil
+}
+
+// SetStartTime records when a job starts and clears end_time so it is not marked completed
+func (s *jobService) SetStartTime(ctx context.Context, id int64, startTime time.Time) error {
+	if id <= 0 {
+		return fmt.Errorf("invalid job ID")
+	}
+
+	ts := startTime
+	if ts.IsZero() {
+		ts = time.Now().UTC()
+	}
+
+	if err := s.jobRepo.SetStartTime(ctx, id, ts); err != nil {
+		return fmt.Errorf("service failed to set job start time: %w", err)
+	}
+
+	return nil
+}
+
+// SetEndTime records when a job ends (marking it completed via non-null end_time),
+// saves optional completion notes, and uploads up to 3 completion images.
+func (s *jobService) SetEndTime(
+	ctx context.Context,
+	id int64,
+	endTime time.Time,
+	completedNotes *string,
+	images []CompletionImageInput,
+) ([]string, error) {
+	if id <= 0 {
+		return nil, fmt.Errorf("invalid job ID")
+	}
+	if len(images) > MaxCompletionImages {
+		return nil, fmt.Errorf("cannot upload more than %d completion images", MaxCompletionImages)
+	}
+
+	ts := endTime
+	if ts.IsZero() {
+		ts = time.Now().UTC()
+	}
+
+	var normalizedNotes *string
+	if completedNotes != nil {
+		trimmed := strings.TrimSpace(*completedNotes)
+		if trimmed != "" {
+			normalizedNotes = &trimmed
+		}
+	}
+
+	uploadedURLs := make([]string, 0, len(images))
+	for _, img := range images {
+		if s.supabaseSvc == nil {
+			return nil, fmt.Errorf("supabase storage service is not configured")
+		}
+		url, err := s.supabaseSvc.UploadJobCompletionImage(ctx, id, img.Filename, img.ContentType, img.Data)
+		if err != nil {
+			return nil, fmt.Errorf("service failed to upload completion image: %w", err)
+		}
+		uploadedURLs = append(uploadedURLs, url)
+	}
+
+	if err := s.jobRepo.SetEndTime(ctx, id, ts, normalizedNotes, uploadedURLs); err != nil {
+		return nil, fmt.Errorf("service failed to set job end time: %w", err)
+	}
+
+	return uploadedURLs, nil
+}
+
+// SetDraft unsets a job as a draft (draft = false)
+func (s *jobService) UnSetDraft(ctx context.Context, id int64) error {
+	if id <= 0 {
+		return fmt.Errorf("invalid job ID")
+	}
+
+	if err := s.jobRepo.UnSetDraft(ctx, id); err != nil {
+		return fmt.Errorf("service failed to set job draft: %w", err)
 	}
 
 	return nil

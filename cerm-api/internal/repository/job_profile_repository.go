@@ -3,20 +3,47 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"strings"
+	"time"
 
 	"cerm-api/internal/model"
 )
 
 type JobProfileRepository interface {
 	Create(ctx context.Context, profile *model.JobProfile) error
+	GetByID(ctx context.Context, id int64) (*model.JobProfile, error)
 	Update(ctx context.Context, id int64, profile *model.JobProfile) error
-	GetByApproved(ctx context.Context, approved bool) ([]model.JobProfile, error)
+	GetAllApprovedWithLatestJob(
+		ctx context.Context,
+		limit int,
+		offset int,
+	) ([]JobProfileWithLastJob, int, error)
+	GetUnapproved(ctx context.Context) ([]model.JobProfile, error)
+	SearchApprovedByNameWithLatestJob(
+		ctx context.Context,
+		nameQuery string,
+		isCommercial bool,
+		limit int,
+		offset int,
+	) ([]JobProfileWithLastJob, int, error)
+	SearchApprovedByName(
+		ctx context.Context,
+		nameQuery string,
+		limit int,
+		offset int,
+	) ([]model.JobProfile, int, error)
 	Delete(ctx context.Context, id int64) error
 }
 
 type postgresJobProfileRepo struct {
 	db *sql.DB
+}
+
+type JobProfileWithLastJob struct {
+	Profile          model.JobProfile
+	LastScheduledDay *time.Time
 }
 
 func NewJobProfileRepository(db *sql.DB) JobProfileRepository {
@@ -32,9 +59,9 @@ func (r *postgresJobProfileRepo) Create(ctx context.Context, profile *model.JobP
         INSERT INTO job_profiles (
             name, email, phone_number, address, city, state, zip,
             services_requested, scheduled_date, description, approved,
-            is_commercial, is_seen, referral_info, admin_notes, job_payout
+            is_commercial, is_seen, referral_info, schedule, admin_notes, job_payout
         ) VALUES (
-            $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16
+            $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17
         ) RETURNING id, created_at, updated_at`
 
 	err := r.db.QueryRowContext(
@@ -43,7 +70,7 @@ func (r *postgresJobProfileRepo) Create(ctx context.Context, profile *model.JobP
 		profile.City, profile.State, profile.Zip, profile.ServicesRequested,
 		profile.ScheduledDate, profile.Description, profile.Approved,
 		profile.IsCommercial, profile.IsSeen, profile.ReferralInfo,
-		profile.AdminNotes, profile.JobPayout,
+		profile.Schedule, profile.AdminNotes, profile.JobPayout,
 	).Scan(&profile.ID, &profile.CreatedAt, &profile.UpdatedAt)
 
 	if err != nil {
@@ -62,9 +89,9 @@ func (r *postgresJobProfileRepo) Update(ctx context.Context, id int64, profile *
             name = $1, email = $2, phone_number = $3, address = $4, city = $5,
             state = $6, zip = $7, services_requested = $8, scheduled_date = $9,
             description = $10, approved = $11, is_commercial = $12, is_seen = $13,
-            referral_info = $14, admin_notes = $15, job_payout = $16,
+            referral_info = $14, schedule = $15, admin_notes = $16, job_payout = $17,
             updated_at = CURRENT_TIMESTAMP
-        WHERE id = $17`
+        WHERE id = $18`
 
 	res, err := r.db.ExecContext(
 		ctx, query,
@@ -72,7 +99,7 @@ func (r *postgresJobProfileRepo) Update(ctx context.Context, id int64, profile *
 		profile.City, profile.State, profile.Zip, profile.ServicesRequested,
 		profile.ScheduledDate, profile.Description, profile.Approved,
 		profile.IsCommercial, profile.IsSeen, profile.ReferralInfo,
-		profile.AdminNotes, profile.JobPayout, id,
+		profile.Schedule, profile.AdminNotes, profile.JobPayout, id,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to update job profile: %w", err)
@@ -88,19 +115,129 @@ func (r *postgresJobProfileRepo) Update(ctx context.Context, id int64, profile *
 	return nil
 }
 
-func (r *postgresJobProfileRepo) GetByApproved(ctx context.Context, approved bool) ([]model.JobProfile, error) {
+func (r *postgresJobProfileRepo) GetByID(ctx context.Context, id int64) (*model.JobProfile, error) {
 	query := `
         SELECT id, name, email, phone_number, address, city, state, zip,
                services_requested, scheduled_date, description, approved,
-               is_commercial, is_seen, referral_info, admin_notes, job_payout,
+               is_commercial, is_seen, referral_info, schedule, admin_notes, job_payout,
                created_at, updated_at
         FROM job_profiles
-        WHERE approved = $1
+        WHERE id = $1`
+
+	var p model.JobProfile
+	err := r.db.QueryRowContext(ctx, query, id).Scan(
+		&p.ID, &p.Name, &p.Email, &p.PhoneNumber, &p.Address, &p.City,
+		&p.State, &p.Zip, &p.ServicesRequested, &p.ScheduledDate,
+		&p.Description, &p.Approved, &p.IsCommercial, &p.IsSeen,
+		&p.ReferralInfo, &p.Schedule, &p.AdminNotes, &p.JobPayout,
+		&p.CreatedAt, &p.UpdatedAt,
+	)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, sql.ErrNoRows
+		}
+		return nil, fmt.Errorf("failed to get job profile by id: %w", err)
+	}
+
+	return &p, nil
+}
+
+func (r *postgresJobProfileRepo) GetAllApprovedWithLatestJob(
+	ctx context.Context,
+	limit int,
+	offset int,
+) ([]JobProfileWithLastJob, int, error) {
+	query := `
+        WITH latest_jobs AS (
+            SELECT DISTINCT ON (job_profile_id)
+                   job_profile_id,
+                   scheduled_day
+            FROM jobs
+            WHERE COALESCE(draft, false) = false
+            ORDER BY job_profile_id, id DESC
+        )
+        SELECT jp.id, jp.name, jp.email, jp.phone_number, jp.address, jp.city,
+               jp.state, jp.zip, jp.services_requested, jp.scheduled_date,
+               jp.description, jp.approved, jp.is_commercial, jp.is_seen,
+               jp.referral_info, jp.schedule, jp.admin_notes, jp.job_payout,
+               jp.created_at, jp.updated_at,
+               lj.scheduled_day AS last_scheduled_day,
+               COUNT(*) OVER() AS total_count
+        FROM job_profiles jp
+        LEFT JOIN latest_jobs lj ON lj.job_profile_id = jp.id
+        WHERE jp.approved = true
+        ORDER BY jp.created_at DESC, jp.id DESC
+        LIMIT $1 OFFSET $2`
+
+	rows, err := r.db.QueryContext(ctx, query, limit, offset)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to fetch approved job profiles with latest job: %w", err)
+	}
+	defer rows.Close()
+
+	results := make([]JobProfileWithLastJob, 0)
+	var totalCount int
+
+	for rows.Next() {
+		var item JobProfileWithLastJob
+		var lastScheduled sql.NullTime
+
+		err := rows.Scan(
+			&item.Profile.ID,
+			&item.Profile.Name,
+			&item.Profile.Email,
+			&item.Profile.PhoneNumber,
+			&item.Profile.Address,
+			&item.Profile.City,
+			&item.Profile.State,
+			&item.Profile.Zip,
+			&item.Profile.ServicesRequested,
+			&item.Profile.ScheduledDate,
+			&item.Profile.Description,
+			&item.Profile.Approved,
+			&item.Profile.IsCommercial,
+			&item.Profile.IsSeen,
+			&item.Profile.ReferralInfo,
+			&item.Profile.Schedule,
+			&item.Profile.AdminNotes,
+			&item.Profile.JobPayout,
+			&item.Profile.CreatedAt,
+			&item.Profile.UpdatedAt,
+			&lastScheduled,
+			&totalCount,
+		)
+		if err != nil {
+			return nil, 0, fmt.Errorf("failed to scan job profile with latest job: %w", err)
+		}
+
+		if lastScheduled.Valid {
+			t := lastScheduled.Time
+			item.LastScheduledDay = &t
+		}
+
+		results = append(results, item)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, 0, fmt.Errorf("error iterating job profile rows: %w", err)
+	}
+
+	return results, totalCount, nil
+}
+
+func (r *postgresJobProfileRepo) GetUnapproved(ctx context.Context) ([]model.JobProfile, error) {
+	query := `
+        SELECT id, name, email, phone_number, address, city, state, zip,
+               services_requested, scheduled_date, description, approved,
+               is_commercial, is_seen, referral_info, schedule, admin_notes, job_payout,
+               created_at, updated_at
+        FROM job_profiles
+        WHERE approved = false
         ORDER BY created_at DESC`
 
-	rows, err := r.db.QueryContext(ctx, query, approved)
+	rows, err := r.db.QueryContext(ctx, query)
 	if err != nil {
-		return nil, fmt.Errorf("failed to fetch job profiles: %w", err)
+		return nil, fmt.Errorf("failed to fetch unapproved job profiles: %w", err)
 	}
 	defer rows.Close()
 
@@ -111,20 +248,138 @@ func (r *postgresJobProfileRepo) GetByApproved(ctx context.Context, approved boo
 			&p.ID, &p.Name, &p.Email, &p.PhoneNumber, &p.Address, &p.City,
 			&p.State, &p.Zip, &p.ServicesRequested, &p.ScheduledDate,
 			&p.Description, &p.Approved, &p.IsCommercial, &p.IsSeen,
-			&p.ReferralInfo, &p.AdminNotes, &p.JobPayout,
+			&p.ReferralInfo, &p.Schedule, &p.AdminNotes, &p.JobPayout,
 			&p.CreatedAt, &p.UpdatedAt,
 		)
 		if err != nil {
-			return nil, fmt.Errorf("failed to scan job profile row: %w", err)
+			return nil, fmt.Errorf("failed to scan unapproved job profile row: %w", err)
 		}
 		profiles = append(profiles, p)
 	}
 
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("error iterating job profile rows: %w", err)
+		return nil, fmt.Errorf("error iterating unapproved job profile rows: %w", err)
 	}
 
 	return profiles, nil
+}
+
+func (r *postgresJobProfileRepo) SearchApprovedByNameWithLatestJob(
+	ctx context.Context,
+	nameQuery string,
+	isCommercial bool,
+	limit int,
+	offset int,
+) ([]JobProfileWithLastJob, int, error) {
+	pattern := "%" + nameQuery + "%"
+
+	query := `
+		WITH latest_jobs AS (
+			SELECT DISTINCT ON (job_profile_id)
+			       job_profile_id,
+			       scheduled_day
+			FROM jobs
+			WHERE COALESCE(draft, false) = false
+			ORDER BY job_profile_id, id DESC
+		)
+		SELECT jp.id, jp.name, jp.email, jp.phone_number, jp.address, jp.city,
+		       jp.state, jp.zip, jp.services_requested, jp.scheduled_date,
+		       jp.description, jp.approved, jp.is_commercial, jp.is_seen,
+		       jp.referral_info, jp.schedule, jp.admin_notes, jp.job_payout,
+		       jp.created_at, jp.updated_at,
+		       lj.scheduled_day AS last_scheduled_day,
+		       COUNT(*) OVER() AS total_count
+		FROM job_profiles jp
+		LEFT JOIN latest_jobs lj ON lj.job_profile_id = jp.id
+		WHERE jp.approved = true
+		  AND jp.is_commercial = $1
+		  AND jp.name ILIKE $2
+		ORDER BY jp.created_at DESC, jp.id DESC
+		LIMIT $3 OFFSET $4`
+
+	rows, err := r.db.QueryContext(ctx, query, isCommercial, pattern, limit, offset)
+	if err != nil {
+		return nil, 0, fmt.Errorf("search approved profiles with latest job: %w", err)
+	}
+	defer rows.Close()
+
+	var results []JobProfileWithLastJob
+	var totalCount int
+
+	for rows.Next() {
+		var item JobProfileWithLastJob
+		if err := rows.Scan(
+			&item.Profile.ID, &item.Profile.Name, &item.Profile.Email, &item.Profile.PhoneNumber,
+			&item.Profile.Address, &item.Profile.City, &item.Profile.State, &item.Profile.Zip,
+			&item.Profile.ServicesRequested, &item.Profile.ScheduledDate, &item.Profile.Description,
+			&item.Profile.Approved, &item.Profile.IsCommercial, &item.Profile.IsSeen,
+			&item.Profile.ReferralInfo, &item.Profile.Schedule, &item.Profile.AdminNotes,
+			&item.Profile.JobPayout, &item.Profile.CreatedAt, &item.Profile.UpdatedAt,
+			&item.LastScheduledDay,
+			&totalCount,
+		); err != nil {
+			return nil, 0, fmt.Errorf("scan searched job profile: %w", err)
+		}
+		results = append(results, item)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, 0, fmt.Errorf("iterate searched job profile rows: %w", err)
+	}
+
+	return results, totalCount, nil
+}
+
+func (r *postgresJobProfileRepo) SearchApprovedByName(
+	ctx context.Context,
+	nameQuery string,
+	limit int,
+	offset int,
+) ([]model.JobProfile, int, error) {
+	escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(nameQuery)
+	pattern := "%" + escaped + "%"
+
+	query := `
+		SELECT id, name, email, phone_number, address, city, state, zip,
+		       services_requested, scheduled_date, description, approved,
+		       is_commercial, is_seen, referral_info, schedule, admin_notes, job_payout,
+		       created_at, updated_at,
+		       COUNT(*) OVER() AS total_count
+		FROM job_profiles
+		WHERE approved = true
+		  AND name ILIKE $1 ESCAPE '\'
+		ORDER BY created_at DESC, id DESC
+		LIMIT $2 OFFSET $3`
+
+	rows, err := r.db.QueryContext(ctx, query, pattern, limit, offset)
+	if err != nil {
+		return nil, 0, fmt.Errorf("search approved profiles by name: %w", err)
+	}
+	defer rows.Close()
+
+	profiles := make([]model.JobProfile, 0)
+	var totalCount int
+
+	for rows.Next() {
+		var p model.JobProfile
+		if err := rows.Scan(
+			&p.ID, &p.Name, &p.Email, &p.PhoneNumber, &p.Address, &p.City,
+			&p.State, &p.Zip, &p.ServicesRequested, &p.ScheduledDate,
+			&p.Description, &p.Approved, &p.IsCommercial, &p.IsSeen,
+			&p.ReferralInfo, &p.Schedule, &p.AdminNotes, &p.JobPayout,
+			&p.CreatedAt, &p.UpdatedAt,
+			&totalCount,
+		); err != nil {
+			return nil, 0, fmt.Errorf("scan searched job profile: %w", err)
+		}
+		profiles = append(profiles, p)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, 0, fmt.Errorf("iterate searched job profile rows: %w", err)
+	}
+
+	return profiles, totalCount, nil
 }
 
 func (r *postgresJobProfileRepo) Delete(ctx context.Context, id int64) error {

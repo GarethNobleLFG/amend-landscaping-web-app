@@ -1,12 +1,21 @@
 package router
 
 import (
-	"database/sql"
+	"cerm-api/internal/handler"
 
 	"github.com/gofiber/fiber/v2"
 )
 
-func SetupRoutes(app *fiber.App, db *sql.DB) {
+func SetupRoutes(
+	app *fiber.App,
+	jobProfileHandler *handler.JobProfileHandler,
+	historyHandler *handler.JobProfileHistoryHandler,
+	amendApiHandler *handler.AmendApiHandler,
+	userHandler *handler.UserHandler,
+	emailHandler *handler.EmailHandler,
+	jobHandler *handler.JobHandler,
+	teamHandler *handler.TeamHandler,
+) {
 	// Health Check
 	app.Get("/health", func(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusOK).JSON(fiber.Map{
@@ -16,10 +25,10 @@ func SetupRoutes(app *fiber.App, db *sql.DB) {
 	})
 
 	// Register modular route groups
-	RegisterAuthRoutes(app, db)
-	RegisterAmendApiRoutes(app)
-	RegisterJobProfileRoutes(app, db)
-	RegisterEmailRoutes(app)
-	RegisterTeamRoutes(app, db)
-	RegisterJobRoutes(app, db)
+	RegisterAuthRoutes(app, userHandler)
+	RegisterAmendApiRoutes(app, amendApiHandler)
+	RegisterJobProfileRoutes(app, jobProfileHandler, historyHandler)
+	RegisterEmailRoutes(app, emailHandler)
+	RegisterTeamRoutes(app, teamHandler)
+	RegisterJobRoutes(app, jobHandler)
 }

@@ -1,5 +1,6 @@
 import { globalAction$, routeLoader$, z, zod$ } from "@builder.io/qwik-city";
 import { getMonday, formatDateISO } from "~/utils/date-utils";
+import { resolveBrowserApiBase } from "~/utils/resolve-browser-api-base";
 
 const API_BASE = import.meta.env.PUBLIC_CERM_API_URL ?? "http://cerm-api:8080";
 
@@ -28,15 +29,37 @@ export interface JobProfile {
 
 export interface Job {
   id: number;
-  job_profile_id: number;
   team_id?: number | null;
+  name?: string | null;
+  email?: string | null;
+  phone_number?: string | null;
+  address?: string | null;
+  job_payout?: number | null;
   scheduled_day: string;
   start_time?: string | null;
   end_time?: string | null;
-  completed: boolean;
   notes?: string | null;
+  customer_submitted_notes?: string | null;
   completed_notes?: string | null;
-  job_profile?: JobProfile | null;
+  completion_images?: string[] | null;
+  services_requested?: Record<string, boolean> | string | null;
+  job_profile_id?: number | null;
+  draft: boolean;
+}
+
+export interface CompleteTeamJobInput {
+  id: number;
+  endTime: string;
+  completedNotes?: string | null;
+  files: File[];
+  token?: string | null;
+}
+
+export interface CompleteTeamJobResult {
+  success: boolean;
+  message?: string;
+  end_time?: string;
+  completion_images: string[];
 }
 
 export const useJobs = routeLoader$<Job[]>(async ({ cookie, redirect }) => {
@@ -83,7 +106,7 @@ export const useJobsByMonth = routeLoader$<Job[]>(async ({ cookie, redirect, url
     if (!res.ok) throw new Error("Failed to fetch jobs by month");
 
     const json = await res.json();
-    
+
     const jobs = json.data ?? json;
     if (!Array.isArray(jobs)) {
       return [];
@@ -92,7 +115,7 @@ export const useJobsByMonth = routeLoader$<Job[]>(async ({ cookie, redirect, url
     return jobs;
   } catch (err) {
     console.error("Error fetching monthly jobs:", err);
-    return []; 
+    return [];
   }
 });
 
@@ -185,11 +208,13 @@ export const useCreateJob = globalAction$(
   zod$({
     job_profile_id: z.coerce.number().min(1, "Job profile ID is required"),
     team_id: z.coerce.number().optional().nullable(),
+    job_payout: z.coerce.number().optional().nullable(),
     scheduled_day: z.string().min(1, "Scheduled day is required"),
     start_time: z.string().optional().nullable(),
     end_time: z.string().optional().nullable(),
-    completed: z.boolean().optional().default(false),
     notes: z.string().optional().nullable(),
+    services_requested: z.union([z.record(z.boolean()), z.string()]).optional().nullable(),
+    draft: z.coerce.boolean().optional().default(false),
   })
 );
 
@@ -223,14 +248,157 @@ export const useUpdateJob = globalAction$(
   },
   zod$({
     id: z.coerce.number(),
-    job_profile_id: z.coerce.number().min(1, "Job profile ID is required"),
+    job_profile_id: z.coerce.number().optional().nullable(),
     team_id: z.coerce.number().optional().nullable(),
+    name: z.string().optional().nullable(),
+    email: z.string().optional().nullable(),
+    phone_number: z.string().optional().nullable(),
+    address: z.string().optional().nullable(),
+    job_payout: z.coerce.number().optional().nullable(),
     scheduled_day: z.string().min(1, "Scheduled day is required"),
     start_time: z.string().optional().nullable(),
     end_time: z.string().optional().nullable(),
-    completed: z.boolean().optional().default(false),
     notes: z.string().optional().nullable(),
+    customer_submitted_notes: z.string().optional().nullable(),
     completed_notes: z.string().optional().nullable(),
+    services_requested: z.union([z.record(z.boolean()), z.string()]).optional().nullable(),
+    draft: z.coerce.boolean().optional().default(false),
+  })
+);
+
+export const useUpdateSchedule = globalAction$(
+  async (data, { fail, cookie }) => {
+    const token = cookie.get("cerm_token");
+    if (!token) return fail(401, { message: "Unauthorized" });
+
+    const { id, ...payload } = data;
+
+    try {
+      const res = await fetch(`${API_BASE}/api/jobs/admin/${id}/edit-scheduled-job`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token.value}`,
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const json = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        return fail(res.status, { message: json.error ?? json.message ?? "Failed to update job schedule" });
+      }
+
+      return { success: true, data: json };
+    } catch {
+      return fail(500, { message: "Network error. Please try again." });
+    }
+  },
+  zod$({
+    id: z.coerce.number(),
+    scheduled_day: z.string().min(1, "Scheduled day is required"),
+    notes: z.string().optional().nullable(),
+    services_requested: z.union([z.record(z.boolean()), z.string()]).optional().nullable(),
+  })
+);
+
+export const useSetStartTime = globalAction$(
+  async (data, { fail, cookie }) => {
+    const token = cookie.get("cerm_token");
+    if (!token) return fail(401, { message: "Unauthorized" });
+
+    const { id, ...payload } = data;
+
+    try {
+      const res = await fetch(`${API_BASE}/api/jobs/team/${id}/start`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token.value}`,
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const json = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        return fail(res.status, { message: json.error ?? json.message ?? "Failed to set job start time" });
+      }
+
+      return { success: true, start_time: json.start_time };
+    } catch {
+      return fail(500, { message: "Network error. Please try again." });
+    }
+  },
+  zod$({
+    id: z.coerce.number(),
+    start_time: z.string().optional().nullable(),
+  })
+);
+
+export async function completeTeamJobWithImages(
+  payload: CompleteTeamJobInput
+): Promise<CompleteTeamJobResult> {
+  const targetBase = resolveBrowserApiBase(API_BASE);
+  const fd = new FormData();
+  if (payload.endTime) {
+    fd.append("end_time", payload.endTime);
+  }
+  if (payload.completedNotes) {
+    fd.append("completed_notes", payload.completedNotes);
+  }
+  for (const file of payload.files) {
+    fd.append("images", file, file.name);
+  }
+
+  const res = await fetch(`${targetBase}/api/jobs/${payload.id}/complete`, {
+    method: "POST",
+    credentials: "include",
+    body: fd,
+  });
+
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    return {
+      success: false,
+      message: json.error ?? json.message ?? "Failed to complete job",
+      completion_images: [],
+    };
+  }
+
+  return {
+    success: true,
+    end_time: json.end_time ?? payload.endTime,
+    completion_images: Array.isArray(json.completion_images) ? json.completion_images : [],
+  };
+}
+
+export const useUnDraftJob = globalAction$(
+  async (data, { fail, cookie }) => {
+    const token = cookie.get("cerm_token");
+    if (!token) return fail(401, { message: "Unauthorized" });
+
+    try {
+      const res = await fetch(`${API_BASE}/api/jobs/admin/${data.id}/un-draft`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token.value}`,
+        },
+      });
+
+      const json = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        return fail(res.status, { message: json.error ?? json.message ?? "Failed to publish draft job" });
+      }
+
+      return { success: true, draft: json.draft ?? false };
+    } catch {
+      return fail(500, { message: "Network error. Please try again." });
+    }
+  },
+  zod$({
+    id: z.coerce.number(),
   })
 );
 

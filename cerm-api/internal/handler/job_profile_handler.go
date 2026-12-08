@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"strconv"
+	"strings"
 
 	"cerm-api/internal/model"
 	"cerm-api/internal/service"
@@ -60,11 +61,28 @@ func (h *JobProfileHandler) Update(c *fiber.Ctx) error {
 
 // GET /api/job-profiles/approved
 func (h *JobProfileHandler) GetApproved(c *fiber.Ctx) error {
-	profiles, err := h.service.GetApprovedJobProfiles(c.UserContext())
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
+	limit, err := strconv.Atoi(c.Query("limit", "20"))
+	if err != nil || limit < 1 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid limit query parameter",
+		})
 	}
-	return c.Status(fiber.StatusOK).JSON(profiles)
+
+	offset, err := strconv.Atoi(c.Query("offset", "0"))
+	if err != nil || offset < 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid offset query parameter",
+		})
+	}
+
+	result, err := h.service.GetAllApprovedProfilesWithLatestJob(c.UserContext(), limit, offset)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+
+	return c.Status(fiber.StatusOK).JSON(result)
 }
 
 // GET /api/job-profiles/unapproved
@@ -74,6 +92,78 @@ func (h *JobProfileHandler) GetUnapproved(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 	}
 	return c.Status(fiber.StatusOK).JSON(profiles)
+}
+
+func (h *JobProfileHandler) SearchApprovedProfilesWithLatestJob(c *fiber.Ctx) error {
+	nameQuery := strings.TrimSpace(c.Query("q", ""))
+	if nameQuery == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "q query parameter is required",
+		})
+	}
+
+	profileType := strings.ToLower(strings.TrimSpace(c.Query("type", "residential")))
+	if profileType != "residential" && profileType != "commercial" {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "type must be 'residential' or 'commercial'",
+		})
+	}
+
+	limit, err := strconv.Atoi(c.Query("limit", "20"))
+	if err != nil || limit < 1 || limit > 100 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid limit query parameter",
+		})
+	}
+
+	offset, err := strconv.Atoi(c.Query("offset", "0"))
+	if err != nil || offset < 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid offset query parameter",
+		})
+	}
+
+	result, err := h.service.SearchApprovedProfilesWithLatestJob(c.UserContext(), nameQuery, profileType, limit, offset)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+
+	return c.Status(fiber.StatusOK).JSON(result)
+}
+
+// GET /api/job-profiles/search
+func (h *JobProfileHandler) SearchApprovedByName(c *fiber.Ctx) error {
+	nameQuery := strings.TrimSpace(c.Query("q", ""))
+	if nameQuery == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "q query parameter is required",
+		})
+	}
+
+	limit, err := strconv.Atoi(c.Query("limit", "20"))
+	if err != nil || limit < 1 || limit > 100 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid limit query parameter",
+		})
+	}
+
+	offset, err := strconv.Atoi(c.Query("offset", "0"))
+	if err != nil || offset < 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid offset query parameter",
+		})
+	}
+
+	result, err := h.service.SearchApprovedJobProfilesByName(c.UserContext(), nameQuery, limit, offset)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+
+	return c.Status(fiber.StatusOK).JSON(result)
 }
 
 // DELETE /api/job-profiles/:id

@@ -4,7 +4,12 @@ import (
 	"log"
 
 	"cerm-api/internal/database"
+	"cerm-api/internal/handler"
+	"cerm-api/internal/middleware"
+	"cerm-api/internal/repository"
+	httprepo "cerm-api/internal/repository/http"
 	"cerm-api/internal/router"
+	"cerm-api/internal/service"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
@@ -17,20 +22,64 @@ func main() {
 	}
 	defer db.Close()
 
-	app := fiber.New()
+	app := fiber.New(fiber.Config{
+		BodyLimit:    50 * 1024 * 1024,
+		ErrorHandler: middleware.JSONErrorHandler,
+	})
+
+	app.Use(middleware.PanicRecovery())
+	app.Use(middleware.RequestLogger())
 
 	app.Use(cors.New(cors.Config{
-		AllowOrigins:     "http://localhost:5173, http://localhost:3000",
-		AllowHeaders:     "Origin, Content-Type, Accept, Authorization",
-		AllowMethods:     "GET, POST, PUT, DELETE, OPTIONS",
+		AllowOrigins:     "http://localhost:5173,http://localhost:5175,http://localhost:3000",
+		AllowHeaders:     "Origin,Content-Type,Accept,Authorization",
+		AllowMethods:     "GET,POST,PUT,DELETE,OPTIONS",
 		AllowCredentials: true,
 		Next: func(c *fiber.Ctx) bool {
-			origin := c.Get("Origin")
-			return origin == ""
+			return c.Get("Origin") == ""
 		},
 	}))
 
-	router.SetupRoutes(app, db)
+	// --- Repositories ---
+	jobProfileRepo := repository.NewJobProfileRepository(db)
+	jobRepo := repository.NewJobRepository(db)
+	amendApiRepo := httprepo.NewAmendApiHttpRepository()
+	userRepo := repository.NewUserRepository(db)
+	emailRepo := httprepo.NewHTTPEmailRepository()
+	teamRepo := repository.NewTeamRepository(db)
+
+	// --- Services ---
+	jobProfileService := service.NewJobProfileService(jobProfileRepo)
+	supabaseService, err := service.NewSupabaseService()
+	if err != nil {
+		log.Printf("Warning: Supabase storage service disabled: %v", err)
+	}
+	jobService := service.NewJobService(jobRepo, jobProfileService, supabaseService)
+	historyService := service.NewJobProfileHistoryService(jobService)
+	amendApiService := service.NewAmendApiService(amendApiRepo)
+	userService := service.NewUserService(userRepo)
+	emailService := service.NewEmailService(emailRepo)
+	teamService := service.NewTeamService(teamRepo)
+
+	// --- Handlers ---
+	jobProfileHandler := handler.NewJobProfileHandler(jobProfileService)
+	historyHandler := handler.NewJobProfileHistoryHandler(historyService)
+	amendApiHandler := handler.NewAmendApiHandler(amendApiService)
+	userHandler := handler.NewUserHandler(userService)
+	emailHandler := handler.NewEmailHandler(emailService)
+	jobHandler := handler.NewJobHandler(jobService)
+	teamHandler := handler.NewTeamHandler(teamService)
+
+	router.SetupRoutes(
+		app,
+		jobProfileHandler,
+		historyHandler,
+		amendApiHandler,
+		userHandler,
+		emailHandler,
+		jobHandler,
+		teamHandler,
+	)
 
 	log.Fatal(app.Listen(":8080"))
 }

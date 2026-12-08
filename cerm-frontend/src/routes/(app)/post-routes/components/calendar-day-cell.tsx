@@ -13,6 +13,7 @@ interface CalendarDayCellProps {
   teamsMap: Map<number, Team>;
   deleteAction: any;
   updateAction?: any;
+  unDraftAction?: any;
   onEditJob$: (job: Job) => void;
   onCreateJob$: (dateKey: string) => void;
   gridColumnStart?: number;
@@ -32,12 +33,25 @@ function hexToRgba(hex: string, alpha: number): string {
 }
 
 export const CalendarDayCell = component$<CalendarDayCellProps>(
-  ({ dayNumber, dateKey, isToday, jobs, teamsMap, deleteAction, updateAction, onEditJob$, onCreateJob$, gridColumnStart }) => {
+  ({
+    dayNumber,
+    dateKey,
+    isToday,
+    jobs,
+    teamsMap,
+    deleteAction,
+    updateAction,
+    unDraftAction,
+    onEditJob$,
+    onCreateJob$,
+    gridColumnStart,
+  }) => {
     const selectedJobForView = useSignal<Job | null>(null);
     const isPopoverOpen = useSignal(false);
     const style = gridColumnStart ? { gridColumnStart } : undefined;
+    const totalJobsCount = jobs.length;
 
-    // Group jobs by team ID for mobile counts
+    // Group jobs by team ID for mobile counts (includes drafts)
     const teamCounts = (() => {
       const countsMap = new Map<number | string, { count: number; color: string }>();
       for (const job of jobs) {
@@ -77,7 +91,7 @@ export const CalendarDayCell = component$<CalendarDayCellProps>(
             </span>
 
             {/* Team counts */}
-            {jobs.length > 0 ? (
+            {totalJobsCount > 0 ? (
               <div class="flex items-center justify-center gap-1 flex-wrap">
                 {teamCounts.map((tc, idx) => (
                   <span
@@ -123,23 +137,24 @@ export const CalendarDayCell = component$<CalendarDayCellProps>(
             >
               {dayNumber}
             </span>
-            {jobs.length > 0 && (
+            {totalJobsCount > 0 && (
               <span class="text-xs font-medium text-gray-400">
-                {jobs.length} {jobs.length === 1 ? "job" : "jobs"}
+                {totalJobsCount} {totalJobsCount === 1 ? "job" : "jobs"}
               </span>
             )}
           </div>
 
           <div class="space-y-1 overflow-y-auto max-h-[120px] flex-1">
             {jobs.map((job) => {
-              const customerName = job.job_profile?.name || `Profile #${job.job_profile_id}`;
-              const serviceType = job.job_profile?.services_requested;
+              const customerName = job.name?.trim() || `Job #${job.id}`;
+              const serviceType = job.services_requested;
               const hasValidService = typeof serviceType === "string" && serviceType.trim().length > 0;
 
               const team = job.team_id ? teamsMap.get(job.team_id) : null;
-              const teamColor = team?.team_color || "#3B82F6";
+              const teamColor = team?.team_color || "#000000ff";
               const bgTint = hexToRgba(teamColor, 0.12);
-              const isCompleted = Boolean(job.completed);
+              const isCompleted = Boolean(job.end_time);
+              const isDraft = Boolean(job.draft);
 
               return (
                 <div
@@ -148,28 +163,42 @@ export const CalendarDayCell = component$<CalendarDayCellProps>(
                     e.stopPropagation();
                     selectedJobForView.value = job;
                   }}
-                  class={`px-2 py-1 text-xs font-medium leading-tight rounded border-l-2 transition truncate cursor-pointer hover:opacity-90 ${
-                    isCompleted ? "opacity-60 bg-slate-50" : ""
+                  class={`px-2 py-1 text-xs font-medium leading-tight rounded transition truncate cursor-pointer hover:opacity-90 flex items-center justify-between gap-1 ${
+                    isCompleted
+                      ? "opacity-60 bg-slate-50 border-l-2"
+                      : isDraft
+                        ? "border border-dashed border-amber-400 bg-amber-50/70"
+                        : "border-l-2"
                   }`}
                   style={{
-                    backgroundColor: isCompleted ? undefined : bgTint,
-                    borderLeftColor: teamColor,
+                    backgroundColor: isCompleted ? undefined : isDraft ? undefined : bgTint,
+                    borderLeftColor: isDraft ? undefined : teamColor,
                   }}
-                  title={`${customerName}${hasValidService ? ` - ${serviceType}` : ""}${isCompleted ? " (Completed)" : ""}`}
+                  title={`${customerName}${isDraft ? " [Draft]" : ""}${hasValidService ? ` - ${serviceType}` : ""}${isCompleted ? " (Completed)" : ""}`}
                 >
-                  <span
-                    class={`font-semibold block truncate ${isCompleted ? "line-through text-gray-400" : ""}`}
-                    style={isCompleted ? undefined : { color: teamColor }}
-                  >
-                    {customerName}
-                  </span>
-                  {hasValidService && (
+                  <div class="min-w-0 flex-1">
                     <span
-                      class={`block text-[10px] text-gray-500 truncate ${
-                        isCompleted ? "line-through text-gray-300" : ""
+                      class={`font-semibold block truncate ${
+                        isCompleted ? "line-through text-gray-400" : isDraft ? "text-amber-900" : ""
                       }`}
+                      style={isCompleted || isDraft ? undefined : { color: teamColor }}
                     >
-                      {serviceType}
+                      {customerName}
+                    </span>
+                    {hasValidService && (
+                      <span
+                        class={`block text-[10px] truncate ${
+                          isCompleted ? "line-through text-gray-300" : isDraft ? "text-amber-700/80" : "text-gray-500"
+                        }`}
+                      >
+                        {serviceType}
+                      </span>
+                    )}
+                  </div>
+
+                  {isDraft && (
+                    <span class="shrink-0 text-[9px] font-extrabold uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-200/90 text-amber-900">
+                      Draft
                     </span>
                   )}
                 </div>
@@ -185,6 +214,7 @@ export const CalendarDayCell = component$<CalendarDayCellProps>(
             teamsMap={teamsMap}
             deleteAction={deleteAction}
             updateAction={updateAction}
+            unDraftAction={unDraftAction}
             onClose$={() => (selectedJobForView.value = null)}
             onEdit$={(job) => onEditJob$(job)}
           />

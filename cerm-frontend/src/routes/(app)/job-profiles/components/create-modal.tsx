@@ -2,6 +2,10 @@ import { component$, type Signal, type PropFunction, $, useVisibleTask$, useSign
 import type { JobProfile } from "../../../../hooks/job-profile-handling";
 import { IconX } from "../../../../components/ui/icons";
 import { formatPhoneNumber } from "../../../../utils/formatters";
+import { useNotification } from "~/components/ui/notification-toast";
+import { parseServices } from "~/utils/service-utils";
+import { ServicesChecklist } from "~/components/ui/services-checklist";
+import { AutoResizeTextarea } from "~/components/ui/auto-resize-textarea";
 
 export interface ServiceItem {
     id: number;
@@ -19,104 +23,53 @@ interface CreateModalProps {
 export const CreateModal = component$<CreateModalProps>(({ formData, availableServices = [], onClose$, onSubmit$ }) => {
     const isCommercial = Boolean(formData.value.is_commercial);
 
-    // UI state signals for button loading, success animation, and error messages
     const isSubmitting = useSignal(false);
-    const isSuccess = useSignal(false);
     const errorMessage = useSignal<string | null>(null);
 
-    // Helper to adjust a textarea height dynamically to fit its content
-    const autoResizeTextarea = $((el: HTMLTextAreaElement) => {
-        if (!el) return;
-        el.style.height = "auto";
-        el.style.height = `${el.scrollHeight}px`;
+    // Reactive services signal mapped from formData
+    const servicesSignal = useSignal<Record<string, boolean>>(
+        parseServices(formData.value.services_requested)
+    );
+
+    // Keep formData.value.services_requested synchronized with servicesSignal
+    const handleServicesChange = $((updated: Record<string, boolean>) => {
+        formData.value = { ...formData.value, services_requested: { ...updated } };
     });
 
-    // Automatically recalculate heights for all textareas on modal initial mount
-    useVisibleTask$(({ track }) => {
-        track(() => formData.value);
-        const textareas = document.querySelectorAll<HTMLTextAreaElement>("textarea.auto-expand");
-        textareas.forEach((ta) => {
-            ta.style.height = "auto";
-            ta.style.height = `${ta.scrollHeight}px`;
-        });
-    });
+    const notify = useNotification();
 
-    // Wrapped submit handler to drive CSS animations & error banners
     const handleCreate$ = $(async () => {
-        if (isSubmitting.value || isSuccess.value) return;
-
-        errorMessage.value = null;
+        if (isSubmitting.value) return;
         isSubmitting.value = true;
+        notify.loading("Creating customer profile...");
+        onClose$();
 
         try {
             const res = await onSubmit$();
-
-            // Check for 201/200 HTTP status or success flag
-            const isOk = res?.status === 201 || res?.status === 200 || res?.value?.success || res === true;
+            const isOk = res?.status === 200 || res?.status === 201 || res?.value?.success || res === true;
 
             if (isOk) {
-                isSubmitting.value = false;
-                isSuccess.value = true;
-
-                setTimeout(() => {
-                    onClose$();
-                }, 1200);
+                notify.success("Customer profile created successfully!");
             } else {
-                isSubmitting.value = false;
-                
-                // Display specific error message from server or Zod failure
-                const errorText =
-                    res?.value?.message ||
-                    res?.message ||
-                    "Please fill out all required fields marked with * and try again.";
-                errorMessage.value = errorText;
+                notify.error(res?.value?.message || res?.message || "Please check all required fields.");
             }
-        } catch (err: any) {
+        } catch (err) {
             console.error(err);
+            notify.error("An unexpected error occurred. Please try again.");
+        } finally {
             isSubmitting.value = false;
-            errorMessage.value = "An unexpected error occurred. Please try again.";
         }
     });
 
-    // Safely resolve services_requested whether it's a JSON string or an object
-    const rawServices = formData.value.services_requested;
-    const currentServices: Record<string, boolean> =
-        typeof rawServices === "string"
-            ? (() => { try { return JSON.parse(rawServices); } catch { return {}; } })()
-            : (rawServices as Record<string, boolean>) || {};
+    const serviceKeys = availableServices.map((s) => s.name);
 
     return (
         <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-            {/* CSS Animation Keyframes for Spinner and SVG Checkmark Drawing */}
-            <style dangerouslySetInnerHTML={`
-                @keyframes spin {
-                    0% { transform: rotate(0deg); }
-                    100% { transform: rotate(360deg); }
-                }
-                @keyframes draw-check {
-                    0% { stroke-dashoffset: 24; }
-                    100% { stroke-dashoffset: 0; }
-                }
-                .css-spinner {
-                    width: 18px;
-                    height: 18px;
-                    border: 2px solid rgba(255, 255, 255, 0.3);
-                    border-top-color: #ffffff;
-                    border-radius: 50%;
-                    animation: spin 0.6s linear infinite;
-                }
-                .css-check-path {
-                    stroke-dasharray: 24;
-                    stroke-dashoffset: 24;
-                    animation: draw-check 0.6s cubic-bezier(0.65, 0, 0.45, 1) forwards;
-                }
-            `} />
-
             <div class="bg-white rounded-3xl max-w-2xl w-full p-8 shadow-2xl border border-slate-100 relative max-h-[90vh] overflow-y-auto">
                 <button
                     type="button"
                     onClick$={onClose$}
-                    disabled={isSubmitting.value || isSuccess.value}
+                    disabled={isSubmitting.value}
                     class="absolute top-3.5 right-3.5 p-2 rounded-xl text-gray-400 hover:text-gray-600 hover:bg-slate-100 transition-all disabled:opacity-50"
                     title="Close Modal"
                 >
@@ -126,15 +79,12 @@ export const CreateModal = component$<CreateModalProps>(({ formData, availableSe
                 {/* Header with Commercial Toggle/Indicator */}
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-100">
                     <div>
-                        <span class="text-xs font-bold uppercase tracking-wider text-gray-400">
-                            {isCommercial ? "Create Commercial Profile" : "Create Profile"}
-                        </span>
-                        <h3 class="text-2xl font-extrabold text-gray-900 mt-0.5">
-                            {formData.value.name || (isCommercial ? "New Company" : "New Job Profile")}
+                        <h3 class="text-2xl font-extrabold text-gray-900">
+                            {formData.value.name || (isCommercial ? "New Company Profile" : "New Job Profile")}
                         </h3>
                     </div>
                     <div class="flex items-center gap-3">
-                        <label class="flex items-center gap-2 cursor-pointer bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200 text-xs font-bold text-gray-700">
+                        <label class="flex items-center gap-2 cursor-pointer bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200 text-xs font-bold text-gray-700 mr-6">
                             <input
                                 type="checkbox"
                                 checked={isCommercial}
@@ -149,7 +99,6 @@ export const CreateModal = component$<CreateModalProps>(({ formData, availableSe
                     </div>
                 </div>
 
-                {/* Pop-up Error Notification Banner */}
                 {errorMessage.value && (
                     <div class="mb-6 p-4 bg-red-50 border border-red-200 rounded-2xl flex items-start gap-3 text-red-800">
                         <svg class="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -171,9 +120,7 @@ export const CreateModal = component$<CreateModalProps>(({ formData, availableSe
                     </div>
                 )}
 
-                {/* Form Element Wrapping inputs to enforce validation and handle submit */}
                 <form preventdefault:submit onSubmit$={handleCreate$}>
-                    {/* Personal / Company Information Form Fields */}
                     <div class="mb-6">
                         <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">
                             {isCommercial ? "Company Information" : "Personal Information"}
@@ -317,70 +264,28 @@ export const CreateModal = component$<CreateModalProps>(({ formData, availableSe
                         </div>
                     </div>
 
-                    {/* Requested Services Checkbox Section */}
+                    {/* Requested Services (Shared ServicesChecklist Component) */}
                     <div class="mb-6">
-                        <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">
-                            Requested Services
-                        </h4>
-                        <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/60">
-                            {availableServices.length > 0 ? (
-                                <div class="grid grid-cols-1 gap-3">
-                                    {availableServices.map((service) => {
-                                        const isChecked = Boolean(currentServices[service.name]);
-                                        return (
-                                            <label
-                                                key={service.id}
-                                                class="flex items-center gap-3 p-2.5 bg-white rounded-xl border border-gray-200 cursor-pointer hover:border-green-500 transition-all text-sm font-medium text-gray-900 select-none"
-                                            >
-                                                <input
-                                                    type="checkbox"
-                                                    checked={isChecked}
-                                                    onChange$={(e) => {
-                                                        const checked = (e.target as HTMLInputElement).checked;
-
-                                                        const raw = formData.value.services_requested;
-                                                        const currentMap: Record<string, boolean> =
-                                                            typeof raw === "string"
-                                                                ? (() => { try { return JSON.parse(raw); } catch { return {}; } })()
-                                                                : { ...((raw as Record<string, boolean>) || {}) };
-
-                                                        currentMap[service.name] = checked;
-
-                                                        formData.value = {
-                                                            ...formData.value,
-                                                            services_requested: { ...currentMap },
-                                                        };
-                                                    }}
-                                                    class="w-4 h-4 text-green-600 rounded border-gray-300 focus:ring-green-500"
-                                                />
-                                                <span class="truncate">{service.name}</span>
-                                            </label>
-                                        );
-                                    })}
-                                </div>
-                            ) : (
-                                <span class="text-sm text-gray-500 italic">No services available</span>
-                            )}
-                        </div>
+                        <ServicesChecklist
+                            services={servicesSignal}
+                            availableServiceKeys={serviceKeys}
+                            onChange$={handleServicesChange}
+                        />
                     </div>
 
                     {/* Scratch Notes Section */}
-                    <div class="mb-8">
-                        <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/60">
-                            <label class="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
-                                Scratch Notes (Not Visible to Staff)
-                            </label>
-                            <textarea
-                                value={formData.value.admin_notes || ""}
-                                placeholder="Internal notes..."
-                                onInput$={(e) => {
-                                    const target = e.target as HTMLTextAreaElement;
-                                    formData.value = { ...formData.value, admin_notes: target.value };
-                                    autoResizeTextarea(target);
-                                }}
-                                class="auto-expand w-full px-3 py-2 bg-white rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 resize-none overflow-hidden min-h-[80px]"
-                            />
-                        </div>
+                    <div class="mb-6">
+                        <AutoResizeTextarea
+                            id="admin-scratch-notes"
+                            label="Scratch Notes (Not Visible to Staff)"
+                            value={formData.value.admin_notes || ""}
+                            rows={3}
+                            minHeight={88}
+                            placeholder="Internal notes..."
+                            onValueChange$={(val) => {
+                                formData.value = { ...formData.value, admin_notes: val };
+                            }}
+                        />
                     </div>
 
                     {/* Footer Actions */}
@@ -388,31 +293,19 @@ export const CreateModal = component$<CreateModalProps>(({ formData, availableSe
                         <button
                             type="button"
                             onClick$={onClose$}
-                            disabled={isSubmitting.value || isSuccess.value}
+                            disabled={isSubmitting.value}
                             class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-gray-700 text-sm font-semibold rounded-xl transition-all disabled:opacity-50"
                         >
                             Cancel
                         </button>
 
                         <button
-                            type="submit"
-                            disabled={isSubmitting.value || isSuccess.value}
-                            class="min-w-[130px] h-[42px] px-5 py-2.5 bg-green-600 hover:bg-green-700 active:scale-[0.98] text-white text-sm font-semibold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-90 disabled:hover:bg-green-600"
+                            type="button"
+                            onClick$={handleCreate$}
+                            disabled={isSubmitting.value}
+                            class="min-w-[130px] h-[42px] px-5 py-2.5 bg-green-600 hover:bg-green-700 active:scale-[0.98] text-white text-sm font-semibold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50"
                         >
-                            {isSuccess.value ? (
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
-                                    <path
-                                        class="css-check-path"
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        d="M5 13l4 4L19 7"
-                                    />
-                                </svg>
-                            ) : isSubmitting.value ? (
-                                <div class="css-spinner" />
-                            ) : (
-                                <span>Create Profile</span>
-                            )}
+                            <span>{isSubmitting.value ? "Creating..." : "Create Profile"}</span>
                         </button>
                     </div>
                 </form>

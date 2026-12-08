@@ -1,21 +1,13 @@
 package router
 
 import (
-	"database/sql"
-
 	"cerm-api/internal/handler"
 	"cerm-api/internal/middleware"
-	"cerm-api/internal/repository"
-	"cerm-api/internal/service"
 
 	"github.com/gofiber/fiber/v2"
 )
 
-func RegisterTeamRoutes(app *fiber.App, db *sql.DB) {
-	teamRepo := repository.NewTeamRepository(db)
-	teamSvc := service.NewTeamService(teamRepo)
-	teamHandler := handler.NewTeamHandler(teamSvc)
-
+func RegisterTeamRoutes(app *fiber.App, teamHandler *handler.TeamHandler) {
 	teams := app.Group("/api/teams", middleware.AuthMiddleware())
 	teams.Get("/", middleware.RequireRole("ADMIN"), teamHandler.GetAll)
 	teams.Post("/", middleware.RequireRole("ADMIN"), teamHandler.Create)

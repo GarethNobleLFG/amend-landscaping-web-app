@@ -1,4 +1,4 @@
-import { globalAction$, routeLoader$, z, zod$ } from "@builder.io/qwik-city";
+import { globalAction$, routeLoader$, z, zod$, server$ } from "@builder.io/qwik-city";
 
 const API_BASE = import.meta.env.PUBLIC_CERM_API_URL ?? "http://cerm-api:8080";
 
@@ -25,22 +25,65 @@ export interface JobProfile {
   updated_at: string;
 }
 
-export const useApprovedProfiles = routeLoader$(async ({ cookie, redirect }) => {
+export interface ApprovedJobProfileItem {
+  profile: JobProfile;
+  days_since_last_job: number | null;
+  has_no_jobs: boolean;
+}
+
+export interface PaginatedApprovedJobProfilesResponse {
+  items: ApprovedJobProfileItem[];
+  total_count: number;
+  limit: number;
+  offset: number;
+}
+
+export type ProfileCategory = "residential" | "commercial";
+
+export interface PaginatedJobProfilesResponse {
+  items: JobProfile[];
+  total_count: number;
+  limit: number;
+  offset: number;
+}
+
+export interface JobProfileHistoryEntry {
+  id: number;
+  job_profile_id: number;
+  [key: string]: any;
+}
+
+export const useApprovedProfiles = routeLoader$(async ({ cookie, query, redirect }) => {
   const token = cookie.get("cerm_token");
 
   if (!token) {
     throw redirect(302, "/");
   }
 
+  const url = new URL(`${API_BASE}/api/job-profiles/approved`);
+  const limit = query.get("limit");
+  const offset = query.get("offset");
+
+  if (limit !== null) url.searchParams.set("limit", limit);
+  if (offset !== null) url.searchParams.set("offset", offset);
+
   try {
-    const res = await fetch(`${API_BASE}/api/job-profiles/approved`, {
+    const res = await fetch(url.toString(), {
       headers: { Authorization: `Bearer ${token.value}` },
     });
 
-    if (!res.ok) throw new Error("Failed to fetch approved profiles");
+    if (!res.ok) {
+      throw new Error("Failed to fetch approved profiles");
+    }
 
-    const profiles: JobProfile[] = await res.json();
-    return profiles ?? [];
+    const data: PaginatedApprovedJobProfilesResponse = await res.json();
+
+    return {
+      items: data.items ?? [],
+      totalCount: data.total_count ?? 0,
+      limit: data.limit ?? 20,
+      offset: data.offset ?? 0,
+    };
   } catch {
     throw redirect(302, "/");
   }
@@ -59,8 +102,8 @@ export const useUnapprovedProfiles = routeLoader$<JobProfile[]>(async ({ cookie,
     });
 
     /* 
-     * TODO: This is not the best practice approach to handling an issue like this. Flagging this for now until
-     * I can figure out how to handle it cleanly within the current codebase.
+- TODO: This is not the best practice approach to handling an issue like this. Flagging this for now until
+- I can figure out how to handle it cleanly within the current codebase.
      */ 
     if (res.status === 401 || res.status === 403) {
       return [];
@@ -160,9 +203,142 @@ export const useUpdateJobProfile = globalAction$(
     approved: z.boolean().optional(),
     is_commercial: z.boolean().optional(),
     is_seen: z.boolean().optional(),
-    admin_notes: z.string().optional(),
-    job_payout: z.coerce.number().optional(),
+    description: z.string().optional().nullable(),
+    admin_notes: z.string().optional().nullable(),
+    referral_info: z.string().optional().nullable(),
+    schedule: z.string().optional().nullable(),
+    job_payout: z.coerce.number().optional().nullable(),
     services_requested: z.any().optional(),
+  })
+);
+
+export const searchApprovedProfiles = server$(
+  async function (params: {
+    q: string;
+    type: ProfileCategory;
+    limit?: number;
+    offset?: number;
+    token?: string;
+  }): Promise<PaginatedApprovedJobProfilesResponse> {
+    const trimmedQuery = params.q.trim();
+    const limit = params.limit ?? 20;
+    const offset = params.offset ?? 0;
+
+    if (!trimmedQuery) {
+      return {
+        items: [],
+        total_count: 0,
+        limit,
+        offset,
+      };
+    }
+
+    const url = new URL(`${API_BASE}/api/job-profiles/approved/search/with-latest-job`);
+    url.searchParams.set("q", trimmedQuery);
+    url.searchParams.set("type", params.type);
+    url.searchParams.set("limit", String(limit));
+    url.searchParams.set("offset", String(offset));
+
+    const token = params.token ?? this.cookie.get("cerm_token")?.value;
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    const res = await fetch(url.toString(), { headers });
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      throw new Error(errBody.error ?? "Failed to search approved profiles");
+    }
+
+    const data: PaginatedApprovedJobProfilesResponse = await res.json();
+
+    return {
+      items: data.items ?? [],
+      total_count: data.total_count ?? 0,
+      limit: data.limit ?? limit,
+      offset: data.offset ?? offset,
+    };
+  }
+);
+
+export const searchApprovedProfilesByName = server$(
+  async function (params: {
+    q: string;
+    limit?: number;
+    offset?: number;
+    token?: string;
+  }): Promise<PaginatedJobProfilesResponse> {
+    const trimmedQuery = params.q.trim();
+    const limit = params.limit ?? 20;
+    const offset = params.offset ?? 0;
+
+    if (!trimmedQuery) {
+      return {
+        items: [],
+        total_count: 0,
+        limit,
+        offset,
+      };
+    }
+
+    const url = new URL(`${API_BASE}/api/job-profiles/approved/search`);
+    url.searchParams.set("q", trimmedQuery);
+    url.searchParams.set("limit", String(limit));
+    url.searchParams.set("offset", String(offset));
+
+    const token = params.token ?? this.cookie.get("cerm_token")?.value;
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    const res = await fetch(url.toString(), { headers });
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      throw new Error(errBody.error ?? "Failed to search approved profiles by name");
+    }
+
+    const data: PaginatedJobProfilesResponse = await res.json();
+
+    return {
+      items: data.items ?? [],
+      total_count: data.total_count ?? 0,
+      limit: data.limit ?? limit,
+      offset: data.offset ?? offset,
+    };
+  }
+);
+
+export const useGetJobProfileHistory = globalAction$(
+  async (data, { fail, cookie }) => {
+    const token = cookie.get("cerm_token");
+    if (!token) return fail(401, { message: "Unauthorized" });
+
+    try {
+      const res = await fetch(`${API_BASE}/api/job-profiles/${data.id}/history`, {
+        headers: {
+          Authorization: `Bearer ${token.value}`,
+        },
+      });
+
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        return fail(res.status, { message: json.error ?? "Failed to fetch job profile history" });
+      }
+
+      const body = await res.json();
+      const history: JobProfileHistoryEntry[] = Array.isArray(body)
+        ? body
+        : (body.items ?? body.history ?? []);
+
+      return { success: true, history };
+    } catch {
+      return fail(500, { message: "Network error. Please try again." });
+    }
+  },
+  zod$({
+    id: z.coerce.number().int().positive(),
   })
 );
 

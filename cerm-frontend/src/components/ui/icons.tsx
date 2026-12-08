@@ -152,3 +152,17 @@ export const IconCalendar = component$((props: { class?: string }) => (
     <line x1="3" y1="10" x2="21" y2="10" />
   </svg>
 ));
+
+export const IconHistory = component$((props: { class?: string }) => (
+  <svg
+    class={props.class || "w-4 h-4"}
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    viewBox="0 0 24 24"
+  >
+    <path stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+    <path stroke-linecap="round" stroke-linejoin="round" d="M3 3v5h5" />
+    <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l4 2" />
+  </svg>
+));

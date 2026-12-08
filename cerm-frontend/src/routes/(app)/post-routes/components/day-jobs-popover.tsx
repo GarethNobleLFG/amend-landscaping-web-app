@@ -25,6 +25,7 @@ export const DayJobsPopover = component$<DayJobsPopoverProps>(({
     day: "numeric",
     year: "numeric",
   });
+  const draftCount = jobs.filter((j) => Boolean(j.draft)).length;
 
   return (
     <div class="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
@@ -41,21 +42,29 @@ export const DayJobsPopover = component$<DayJobsPopoverProps>(({
         {/* Header */}
         <div class="mb-4 pr-6">
           <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400">{formattedDate}</h4>
-          <p class="text-base font-extrabold text-gray-900">
-            {jobs.length} {jobs.length === 1 ? "Job Scheduled" : "Jobs Scheduled"}
-          </p>
+          <div class="flex items-center gap-2 mt-0.5 flex-wrap">
+            <p class="text-base font-extrabold text-gray-900">
+              {jobs.length} {jobs.length === 1 ? "Job Scheduled" : "Jobs Scheduled"}
+            </p>
+            {draftCount > 0 && (
+              <span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                {draftCount} draft
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Jobs List */}
         <div class="space-y-2 mb-4 max-h-56 overflow-y-auto pr-1">
           {jobs.length > 0 ? (
             jobs.map((job) => {
-              const customerName = job.job_profile?.name || `Profile #${job.job_profile_id}`;
-              const serviceType = job.job_profile?.services_requested;
+              const customerName = job.name?.trim() || `Job #${job.id}`;
+              const serviceType = job.services_requested;
               const hasValidService = typeof serviceType === "string" && serviceType.trim().length > 0;
               const team = job.team_id ? teamsMap.get(job.team_id) : null;
               const teamColor = team?.team_color || "#3B82F6";
-              const isCompleted = Boolean(job.completed);
+              const isCompleted = Boolean(job.end_time);
+              const isDraft = Boolean(job.draft);
 
               return (
                 <div
@@ -67,7 +76,9 @@ export const DayJobsPopover = component$<DayJobsPopoverProps>(({
                   class={`p-3 rounded-xl border transition cursor-pointer flex items-center justify-between gap-3 ${
                     isCompleted
                       ? "bg-slate-100/60 border-slate-200/80 opacity-75"
-                      : "bg-slate-50 hover:bg-slate-100/80 border-slate-200/60"
+                      : isDraft
+                        ? "bg-amber-50/70 hover:bg-amber-50 border-dashed border-amber-300"
+                        : "bg-slate-50 hover:bg-slate-100/80 border-slate-200/60"
                   }`}
                 >
                   <div class="flex items-center gap-2.5 min-w-0">
@@ -79,7 +90,11 @@ export const DayJobsPopover = component$<DayJobsPopoverProps>(({
                       <div class="flex items-center gap-1.5">
                         <span
                           class={`text-xs font-bold truncate block ${
-                            isCompleted ? "line-through text-gray-400" : "text-gray-900"
+                            isCompleted
+                              ? "line-through text-gray-400"
+                              : isDraft
+                                ? "text-amber-950"
+                                : "text-gray-900"
                           }`}
                         >
                           {customerName}
@@ -89,11 +104,20 @@ export const DayJobsPopover = component$<DayJobsPopoverProps>(({
                             Done
                           </span>
                         )}
+                        {!isCompleted && isDraft && (
+                          <span class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase rounded bg-amber-200/90 text-amber-900 tracking-wider flex-shrink-0">
+                            Draft
+                          </span>
+                        )}
                       </div>
                       {hasValidService && (
                         <p
                           class={`text-[11px] truncate ${
-                            isCompleted ? "line-through text-gray-400" : "text-gray-500"
+                            isCompleted
+                              ? "line-through text-gray-400"
+                              : isDraft
+                                ? "text-amber-800/80"
+                                : "text-gray-500"
                           }`}
                         >
                           {serviceType}
@@ -103,7 +127,11 @@ export const DayJobsPopover = component$<DayJobsPopoverProps>(({
                   </div>
                   <span
                     class={`text-xs font-semibold flex-shrink-0 ${
-                      isCompleted ? "text-gray-500 hover:text-gray-700" : "text-green-600"
+                      isCompleted
+                        ? "text-gray-500 hover:text-gray-700"
+                        : isDraft
+                          ? "text-amber-700"
+                          : "text-green-600"
                     }`}
                   >
                     View
