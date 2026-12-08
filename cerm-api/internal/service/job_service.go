@@ -23,6 +23,7 @@ type CompletionImageInput struct {
 type JobService interface {
 	CreateJob(ctx context.Context, jobProfileID int64, teamID *int64, jobPayout *float64, scheduledDay time.Time, startTime *time.Time, endTime *time.Time, notes *string, servicesRequested json.RawMessage, draft bool) (int64, error)
 	GetJobByID(ctx context.Context, id int64) (*repository.JobWithProfile, error)
+	GetAllJobsByProfileId(ctx context.Context, jobProfileID int64) ([]repository.JobWithProfile, error)
 	GetAllJobs(ctx context.Context) ([]repository.JobWithProfile, error)
 	GetByMonthAndYear(ctx context.Context, month int, year int) ([]repository.JobWithProfile, error)
 	GetByWeekAndTeam(ctx context.Context, teamID int64, startDate time.Time, endDate time.Time) ([]repository.JobWithProfile, error)
@@ -136,6 +137,20 @@ func (s *jobService) GetJobByID(ctx context.Context, id int64) (*repository.JobW
 	}
 
 	return job, nil
+}
+
+// GetAllJobsByProfileId retrieves all job records for a given job profile ID (including drafts)
+func (s *jobService) GetAllJobsByProfileId(ctx context.Context, jobProfileID int64) ([]repository.JobWithProfile, error) {
+	if jobProfileID <= 0 {
+		return nil, fmt.Errorf("invalid job profile ID")
+	}
+
+	jobs, err := s.jobRepo.GetAllJobsByProfileId(ctx, jobProfileID)
+	if err != nil {
+		return nil, fmt.Errorf("service failed to get jobs by profile id: %w", err)
+	}
+
+	return jobs, nil
 }
 
 // GetAllJobs retrieves all scheduled jobs

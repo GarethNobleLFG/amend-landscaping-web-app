@@ -47,6 +47,12 @@ export interface PaginatedJobProfilesResponse {
   offset: number;
 }
 
+export interface JobProfileHistoryEntry {
+  id: number;
+  job_profile_id: number;
+  [key: string]: any;
+}
+
 export const useApprovedProfiles = routeLoader$(async ({ cookie, query, redirect }) => {
   const token = cookie.get("cerm_token");
 
@@ -96,8 +102,8 @@ export const useUnapprovedProfiles = routeLoader$<JobProfile[]>(async ({ cookie,
     });
 
     /* 
-     * TODO: This is not the best practice approach to handling an issue like this. Flagging this for now until
-     * I can figure out how to handle it cleanly within the current codebase.
+- TODO: This is not the best practice approach to handling an issue like this. Flagging this for now until
+- I can figure out how to handle it cleanly within the current codebase.
      */ 
     if (res.status === 401 || res.status === 403) {
       return [];
@@ -302,6 +308,38 @@ export const searchApprovedProfilesByName = server$(
       offset: data.offset ?? offset,
     };
   }
+);
+
+export const useGetJobProfileHistory = globalAction$(
+  async (data, { fail, cookie }) => {
+    const token = cookie.get("cerm_token");
+    if (!token) return fail(401, { message: "Unauthorized" });
+
+    try {
+      const res = await fetch(`${API_BASE}/api/job-profiles/${data.id}/history`, {
+        headers: {
+          Authorization: `Bearer ${token.value}`,
+        },
+      });
+
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        return fail(res.status, { message: json.error ?? "Failed to fetch job profile history" });
+      }
+
+      const body = await res.json();
+      const history: JobProfileHistoryEntry[] = Array.isArray(body)
+        ? body
+        : (body.items ?? body.history ?? []);
+
+      return { success: true, history };
+    } catch {
+      return fail(500, { message: "Network error. Please try again." });
+    }
+  },
+  zod$({
+    id: z.coerce.number().int().positive(),
+  })
 );
 
 export const useDeleteJobProfile = globalAction$(

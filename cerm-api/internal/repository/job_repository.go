@@ -15,6 +15,7 @@ import (
 type JobRepository interface {
 	Create(ctx context.Context, job *model.Job) (int64, error)
 	GetByID(ctx context.Context, id int64) (*JobWithProfile, error)
+	GetAllJobsByProfileId(ctx context.Context, jobProfileID int64) ([]JobWithProfile, error)
 	GetAll(ctx context.Context) ([]JobWithProfile, error)
 	GetByMonthAndYear(ctx context.Context, month int, year int) ([]JobWithProfile, error)
 	GetByWeekAndTeam(ctx context.Context, teamID int64, startDate time.Time, endDate time.Time) ([]JobWithProfile, error)
@@ -149,6 +150,37 @@ func (r *jobRepo) GetByID(ctx context.Context, id int64) (*JobWithProfile, error
 	}
 
 	return &res, nil
+}
+
+// GetAllJobsByProfileId retrieves all job records for a given job_profile_id (including drafts) ordered by scheduled date
+func (r *jobRepo) GetAllJobsByProfileId(ctx context.Context, jobProfileID int64) ([]JobWithProfile, error) {
+	query := fmt.Sprintf(`
+		SELECT %s
+		FROM jobs
+		WHERE job_profile_id = $1
+		ORDER BY scheduled_day DESC, id DESC
+	`, jobSelectColumns)
+
+	rows, err := r.db.QueryContext(ctx, query, jobProfileID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query jobs by profile id: %w", err)
+	}
+	defer rows.Close()
+
+	jobs := []JobWithProfile{}
+	for rows.Next() {
+		res, err := scanJobRow(rows)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan job row by profile id: %w", err)
+		}
+		jobs = append(jobs, res)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating job rows by profile id: %w", err)
+	}
+
+	return jobs, nil
 }
 
 // GetAll retrieves all jobs ordered by scheduled date

@@ -1,30 +1,13 @@
 package router
 
 import (
-	"database/sql"
-	"log"
-
 	"cerm-api/internal/handler"
 	"cerm-api/internal/middleware"
-	"cerm-api/internal/repository"
-	"cerm-api/internal/service"
 
 	"github.com/gofiber/fiber/v2"
 )
 
-func RegisterJobRoutes(app *fiber.App, db *sql.DB) {
-	jobRepo := repository.NewJobRepository(db)
-	jobProfileRepo := repository.NewJobProfileRepository(db)
-	jobProfileSvc := service.NewJobProfileService(jobProfileRepo)
-
-	supabaseSvc, err := service.NewSupabaseService()
-	if err != nil {
-		log.Printf("Warning: Supabase storage service disabled: %v", err)
-	}
-
-	jobSvc := service.NewJobService(jobRepo, jobProfileSvc, supabaseSvc)
-	jobHandler := handler.NewJobHandler(jobSvc)
-
+func RegisterJobRoutes(app *fiber.App, jobHandler *handler.JobHandler) {
 	jobs := app.Group("/api/jobs/admin", middleware.AuthMiddleware(), middleware.RequireRole("ADMIN"))
 	jobs.Post("/", jobHandler.Create)
 	jobs.Get("/", jobHandler.GetAll)

@@ -1,6 +1,7 @@
 import { component$, type PropFunction } from "@builder.io/qwik";
 import type { JobProfile } from "../../../../hooks/job-profile-handling";
-import { IconEye, IconPencil, IconTrash } from "../../../../components/ui/icons";
+import { IconEye, IconPencil, IconTrash, IconHistory } from "../../../../components/ui/icons";
+
 
 interface JobCardProps {
   profile: JobProfile;
@@ -9,10 +10,11 @@ interface JobCardProps {
   onView$: PropFunction<(profile: JobProfile) => void>;
   onEdit$: PropFunction<(profile: JobProfile) => void>;
   onDelete$: PropFunction<(profile: JobProfile) => void>;
+  onHistory$?: PropFunction<(profile: JobProfile) => void>;
 }
 
 export const JobCard = component$<JobCardProps>(
-  ({ profile, daysSinceLastJob, hasNoJobs, onView$, onEdit$, onDelete$ }) => {
+  ({ profile, daysSinceLastJob, hasNoJobs, onView$, onEdit$, onDelete$, onHistory$ }) => {
     const showNoJobsBadge = Boolean(hasNoJobs);
     const showDaysBadge =
       !showNoJobsBadge && typeof daysSinceLastJob === "number" && daysSinceLastJob >= 0;
@@ -37,25 +39,39 @@ export const JobCard = component$<JobCardProps>(
         </div>
 
         <div class="flex items-center gap-1.5 flex-shrink-0">
+          {onHistory$ && (
+            <button
+              type="button"
+              onClick$={() => onHistory$(profile)}
+              class="p-2 rounded-lg bg-white text-gray-600 hover:text-emerald-600 hover:bg-emerald-50 transition-all cursor-pointer"
+              title="Job History"
+            >
+              <IconHistory class="w-4 h-4" />
+            </button>
+          )}
+
           <button
+            type="button"
             onClick$={() => onView$(profile)}
-            class="p-2 rounded-lg bg-white text-gray-600 hover:text-blue-600 hover:bg-blue-50 transition-all"
+            class="p-2 rounded-lg bg-white text-gray-600 hover:text-blue-600 hover:bg-blue-50 transition-all cursor-pointer"
             title="View Profile"
           >
             <IconEye class="w-4 h-4" />
           </button>
 
           <button
+            type="button"
             onClick$={() => onEdit$(profile)}
-            class="p-2 rounded-lg bg-white text-gray-600 hover:text-amber-600 hover:bg-amber-50 transition-all"
+            class="p-2 rounded-lg bg-white text-gray-600 hover:text-amber-600 hover:bg-amber-50 transition-all cursor-pointer"
             title="Edit Profile"
           >
             <IconPencil class="w-4 h-4" />
           </button>
 
           <button
+            type="button"
             onClick$={() => onDelete$(profile)}
-            class="p-2 rounded-lg bg-white text-gray-600 hover:text-rose-600 hover:bg-rose-50 transition-all"
+            class="p-2 rounded-lg bg-white text-gray-600 hover:text-rose-600 hover:bg-rose-50 transition-all cursor-pointer"
             title="Delete Profile"
           >
             <IconTrash class="w-4 h-4" />

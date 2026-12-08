@@ -5,10 +5,12 @@ import {
   useCreateJobProfile,
   useUpdateJobProfile,
   useDeleteJobProfile,
+  useGetJobProfileHistory,
   searchApprovedProfiles,
   type JobProfile,
   type PaginatedApprovedJobProfilesResponse,
 } from "../../../hooks/job-profile-handling";
+import type { Job } from "~/hooks/job-handling";
 import { useAmendServices } from "../../../hooks/amend-api-handling";
 import { useNotification } from "~/components/ui/notification-toast";
 import { JobCard } from "./components/job-card";
@@ -16,8 +18,16 @@ import { ViewModal } from "./components/view-modal";
 import { EditModal } from "./components/edit-modal";
 import { CreateModal } from "./components/create-modal";
 import { DeleteModal } from "../../../components/ui/delete-modal";
+import { JobHistoryModal } from "./components/job-history-modal";
 
-export { useApprovedProfiles, useCreateJobProfile, useUpdateJobProfile, useDeleteJobProfile, useAmendServices };
+export {
+  useApprovedProfiles,
+  useCreateJobProfile,
+  useUpdateJobProfile,
+  useDeleteJobProfile,
+  useGetJobProfileHistory,
+  useAmendServices,
+};
 
 // Search Icon Component
 const IconSearch = component$((props: { class?: string }) => (
@@ -34,12 +44,18 @@ export default component$(() => {
   const createAction = useCreateJobProfile();
   const updateAction = useUpdateJobProfile();
   const deleteAction = useDeleteJobProfile();
+  const getHistoryAction = useGetJobProfileHistory();
   const notify = useNotification();
 
   const selectedProfile = useSignal<JobProfile | null>(null);
-  const activeModal = useSignal<"view" | "edit" | "delete" | "create" | null>(null);
+  const activeModal = useSignal<"view" | "edit" | "delete" | "create" | "history" | null>(null);
   const editFormData = useSignal<Partial<JobProfile>>({});
   const createFormData = useSignal<Partial<JobProfile>>({});
+
+  // Job history state
+  const jobHistory = useSignal<Job[]>([]);
+  const isLoadingHistory = useSignal(false);
+  const historyError = useSignal<string | null>(null);
 
   // Tab state: 'residential' (non-commercial) vs 'commercial'
   const activeTab = useSignal<"residential" | "commercial">("residential");
@@ -143,9 +159,34 @@ export default component$(() => {
     activeModal.value = "delete";
   });
 
+  const openHistoryModal = $(async (profile: JobProfile) => {
+    selectedProfile.value = profile;
+    jobHistory.value = [];
+    historyError.value = null;
+    isLoadingHistory.value = true;
+    activeModal.value = "history";
+
+    try {
+      const res = await getHistoryAction.submit({ id: profile.id });
+      if (res?.value?.success && Array.isArray(res.value.history)) {
+        jobHistory.value = res.value.history as Job[];
+      } else {
+        historyError.value = res?.value?.message || "Failed to load job history.";
+      }
+    } catch (err) {
+      console.error(err);
+      historyError.value = "An unexpected error occurred while loading job history.";
+    } finally {
+      isLoadingHistory.value = false;
+    }
+  });
+
   const closeModal = $(() => {
     activeModal.value = null;
     selectedProfile.value = null;
+    jobHistory.value = [];
+    historyError.value = null;
+    isLoadingHistory.value = false;
   });
 
   const handleCreateSubmit = $(async () => {
@@ -313,6 +354,7 @@ export default component$(() => {
               onView$={openViewModal}
               onEdit$={openEditModal}
               onDelete$={openDeleteModal}
+              onHistory$={openHistoryModal}
             />
           ))
         )}
@@ -398,6 +440,16 @@ export default component$(() => {
           text="Delete Profile"
           onClose$={closeModal}
           onConfirm$={handleDeleteConfirm}
+        />
+      )}
+
+      {activeModal.value === "history" && selectedProfile.value && (
+        <JobHistoryModal
+          profile={selectedProfile.value}
+          history={jobHistory.value}
+          isLoading={isLoadingHistory.value}
+          errorMessage={historyError.value}
+          onClose$={closeModal}
         />
       )}
     </div>
