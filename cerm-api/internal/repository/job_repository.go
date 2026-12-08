@@ -93,6 +93,7 @@ func scanJobRow(scanner rowScanner) (JobWithProfile, error) {
 }
 
 // Create inserts a new job record and returns its generated ID
+// Create inserts a new job record and returns its generated ID
 func (r *jobRepo) Create(ctx context.Context, job *model.Job) (int64, error) {
 	if len(job.ServicesRequested) == 0 {
 		job.ServicesRequested = []byte("{}")
@@ -101,9 +102,9 @@ func (r *jobRepo) Create(ctx context.Context, job *model.Job) (int64, error) {
 	query := `
 		INSERT INTO jobs (
 			job_profile_id, team_id, name, email, phone_number, address, job_payout,
-			scheduled_day, start_time, end_time, notes, customer_submitted_notes, services_requested, draft
+			scheduled_day, notes, customer_submitted_notes, services_requested, draft
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 		RETURNING id
 	`
 	var id int64
@@ -118,8 +119,6 @@ func (r *jobRepo) Create(ctx context.Context, job *model.Job) (int64, error) {
 		job.Address,
 		job.JobPayout,
 		job.ScheduledDay,
-		job.StartTime,
-		job.EndTime,
 		job.Notes,
 		job.CustomerSubmittedNotes,
 		job.ServicesRequested,

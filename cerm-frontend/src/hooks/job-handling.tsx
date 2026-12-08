@@ -4,6 +4,8 @@ import { resolveBrowserApiBase } from "~/utils/resolve-browser-api-base";
 
 const API_BASE = import.meta.env.PUBLIC_CERM_API_URL ?? "http://cerm-api:8080";
 
+export type RepeatInterval = "" | "none" | "weekly" | "monthly";
+
 export interface JobProfile {
   id: number;
   name: string;
@@ -200,7 +202,18 @@ export const useCreateJob = globalAction$(
         return fail(res.status, { message: json.error ?? json.message ?? "Failed to create job" });
       }
 
-      return { success: true, job: json };
+      const ids: number[] = Array.isArray(json.ids)
+        ? json.ids
+        : typeof json.id === "number"
+          ? [json.id]
+          : [];
+
+      return {
+        success: true,
+        id: ids[0] ?? json.id ?? null,
+        ids,
+        job: json,
+      };
     } catch {
       return fail(500, { message: "Network error. Please try again." });
     }
@@ -208,13 +221,13 @@ export const useCreateJob = globalAction$(
   zod$({
     job_profile_id: z.coerce.number().min(1, "Job profile ID is required"),
     team_id: z.coerce.number().optional().nullable(),
-    job_payout: z.coerce.number().optional().nullable(),
+    job_payout: z.coerce.number().min(0, "Job payout cannot be negative").optional().nullable(),
     scheduled_day: z.string().min(1, "Scheduled day is required"),
-    start_time: z.string().optional().nullable(),
-    end_time: z.string().optional().nullable(),
     notes: z.string().optional().nullable(),
     services_requested: z.union([z.record(z.boolean()), z.string()]).optional().nullable(),
     draft: z.coerce.boolean().optional().default(false),
+    repeat_interval: z.enum(["", "none", "weekly", "monthly"]).optional().default(""),
+    repeat_occurrences: z.coerce.number().int().min(0, "Repeat occurrences cannot be negative").optional().default(0),
   })
 );
 

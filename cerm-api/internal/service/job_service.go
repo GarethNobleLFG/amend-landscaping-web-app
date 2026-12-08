@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"cerm-api/internal/enums"
 	"cerm-api/internal/model"
 	"cerm-api/internal/repository"
 	"cerm-api/pkg/utils"
@@ -21,7 +22,18 @@ type CompletionImageInput struct {
 }
 
 type JobService interface {
-	CreateJob(ctx context.Context, jobProfileID int64, teamID *int64, jobPayout *float64, scheduledDay time.Time, startTime *time.Time, endTime *time.Time, notes *string, servicesRequested json.RawMessage, draft bool) (int64, error)
+	CreateJob(
+		ctx context.Context,
+		jobProfileID int64,
+		teamID *int64,
+		jobPayout *float64,
+		scheduledDay time.Time,
+		notes *string,
+		servicesRequested json.RawMessage,
+		draft bool,
+		repeatInterval enums.RepeatInterval,
+		repeatOccurrences int,
+	) ([]int64, error)
 	GetJobByID(ctx context.Context, id int64) (*repository.JobWithProfile, error)
 	GetAllJobsByProfileId(ctx context.Context, jobProfileID int64) ([]repository.JobWithProfile, error)
 	GetAllJobs(ctx context.Context) ([]repository.JobWithProfile, error)
@@ -49,44 +61,46 @@ func NewJobService(jobRepo repository.JobRepository, jobProfileRepo JobProfileSe
 	}
 }
 
-// CreateJob looks up the JobProfile by jobProfileID and populates the snapshot fields on the Job
+// CreateJob looks up the JobProfile by jobProfileID and creates one or more job records
+// based on the provided repeat interval and occurrence count.
 func (s *jobService) CreateJob(
 	ctx context.Context,
 	jobProfileID int64,
 	teamID *int64,
 	jobPayout *float64,
 	scheduledDay time.Time,
-	startTime *time.Time,
-	endTime *time.Time,
 	notes *string,
 	servicesRequested json.RawMessage,
 	draft bool,
-) (int64, error) {
+	repeatInterval enums.RepeatInterval,
+	repeatOccurrences int,
+) ([]int64, error) {
 	if jobProfileID <= 0 {
-		return 0, fmt.Errorf("invalid job profile ID")
+		return nil, fmt.Errorf("invalid job profile ID")
 	}
 	if jobPayout != nil && *jobPayout < 0 {
-		return 0, fmt.Errorf("invalid job payout: cannot be negative")
+		return nil, fmt.Errorf("invalid job payout: cannot be negative")
+	}
+	if repeatOccurrences < 0 {
+		return nil, fmt.Errorf("invalid repeat occurrences: cannot be negative")
+	}
+	if repeatInterval != "" && repeatInterval != enums.RepeatNone &&
+		repeatInterval != enums.RepeatWeekly && repeatInterval != enums.RepeatMonthly {
+		return nil, fmt.Errorf("invalid repeat interval: %q", repeatInterval)
 	}
 
 	profile, err := s.jobProfileRepo.GetJobProfileByID(ctx, jobProfileID)
 	if err != nil {
-		return 0, fmt.Errorf("service failed to fetch job profile: %w", err)
+		return nil, fmt.Errorf("service failed to fetch job profile: %w", err)
 	}
 	if profile == nil {
-		return 0, fmt.Errorf("job profile not found")
+		return nil, fmt.Errorf("job profile not found")
 	}
 
 	name := profile.Name
 	email := profile.Email
 	phoneNumber := profile.PhoneNumber
 	address := utils.FormatProfileAddress(profile.Address, profile.City, profile.State, profile.Zip)
-
-	var payoutCopy *float64
-	if jobPayout != nil {
-		val := *jobPayout
-		payoutCopy = &val
-	}
 
 	var customerSubmittedNotes *string
 	if profile.Description != nil {
@@ -100,29 +114,63 @@ func (s *jobService) CreateJob(
 		resolvedServices = append(json.RawMessage(nil), profile.ServicesRequested...)
 	}
 
-	job := &model.Job{
-		JobProfileID:           jobProfileID,
-		TeamID:                 teamID,
-		Name:                   &name,
-		Email:                  &email,
-		PhoneNumber:            &phoneNumber,
-		Address:                &address,
-		JobPayout:              payoutCopy,
-		ScheduledDay:           scheduledDay,
-		StartTime:              startTime,
-		EndTime:                endTime,
-		Notes:                  notes,
-		CustomerSubmittedNotes: customerSubmittedNotes,
-		ServicesRequested:      resolvedServices,
-		Draft:                  draft,
+	count := repeatOccurrences
+	if count == 0 || repeatInterval == "" || repeatInterval == enums.RepeatNone {
+		count = 1
 	}
 
-	id, err := s.jobRepo.Create(ctx, job)
-	if err != nil {
-		return 0, fmt.Errorf("service failed to create job: %w", err)
+	createdIDs := make([]int64, 0, count)
+
+	for i := 0; i < count; i++ {
+		nextScheduledPtr := utils.AdvanceTime(&scheduledDay, repeatInterval, i)
+		nextScheduled := scheduledDay
+		if nextScheduledPtr != nil {
+			nextScheduled = *nextScheduledPtr
+		}
+
+		var payoutCopy *float64
+		if jobPayout != nil {
+			val := *jobPayout
+			payoutCopy = &val
+		}
+
+		var notesCopy *string
+		if notes != nil {
+			val := *notes
+			notesCopy = &val
+		}
+
+		var servicesCopy json.RawMessage
+		if len(resolvedServices) > 0 {
+			servicesCopy = append(json.RawMessage(nil), resolvedServices...)
+		}
+
+		job := &model.Job{
+			JobProfileID:           jobProfileID,
+			TeamID:                 teamID,
+			Name:                   &name,
+			Email:                  &email,
+			PhoneNumber:            &phoneNumber,
+			Address:                &address,
+			JobPayout:              payoutCopy,
+			ScheduledDay:           nextScheduled,
+			StartTime:              nil,
+			EndTime:                nil,
+			Notes:                  notesCopy,
+			CustomerSubmittedNotes: customerSubmittedNotes,
+			ServicesRequested:      servicesCopy,
+			Draft:                  draft,
+		}
+
+		id, err := s.jobRepo.Create(ctx, job)
+		if err != nil {
+			return nil, fmt.Errorf("service failed to create job occurrence %d: %w", i+1, err)
+		}
+
+		createdIDs = append(createdIDs, id)
 	}
 
-	return id, nil
+	return createdIDs, nil
 }
 
 // GetJobByID retrieves a single job by ID
