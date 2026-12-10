@@ -71,6 +71,8 @@ export interface WeeklyJob {
   scheduled_day: string;
   start_time?: string | null;
   end_time?: string | null;
+  completed_notes?: string | null;
+  completion_images?: string[];
 }
 
 export const useJobs = routeLoader$<Job[]>(async ({ cookie, redirect }) => {
@@ -165,6 +167,23 @@ export const useJobsByWeekAndTeam = routeLoader$<Job[]>(async ({ cookie, redirec
   }
 });
 
+function normalizeWeeklyJob(raw: unknown): WeeklyJob {
+  const row = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+
+  return {
+    id: Number(row.id ?? 0),
+    name: typeof row.name === "string" ? row.name : "",
+    team_id: typeof row.team_id === "number" ? row.team_id : null,
+    scheduled_day: typeof row.scheduled_day === "string" ? row.scheduled_day : "",
+    start_time: typeof row.start_time === "string" ? row.start_time : null,
+    end_time: typeof row.end_time === "string" ? row.end_time : null,
+    completed_notes: typeof row.completed_notes === "string" ? row.completed_notes : "",
+    completion_images: Array.isArray(row.completion_images)
+      ? row.completion_images.filter((url): url is string => typeof url === "string")
+      : [],
+  };
+}
+
 export const useCurrentWeekJobs = routeLoader$<WeeklyJob[]>(async ({ cookie, redirect }) => {
   const token = cookie.get("cerm_token");
 
@@ -185,12 +204,13 @@ export const useCurrentWeekJobs = routeLoader$<WeeklyJob[]>(async ({ cookie, red
 
     const json = await res.json();
     const jobs = json.data ?? json;
-    return Array.isArray(jobs) ? jobs : [];
+    return Array.isArray(jobs) ? jobs.map(normalizeWeeklyJob) : [];
   } catch (err) {
     console.error("Error fetching current week jobs:", err);
     return [];
   }
 });
+
 export const useJobById = routeLoader$<Job | null>(async ({ cookie, redirect, params }) => {
   const token = cookie.get("cerm_token");
 

@@ -52,12 +52,14 @@ type JobWithProfile struct {
 }
 
 type WeeklyJobItem struct {
-	ID           int64      `json:"id" db:"id"`
-	TeamID       *int64     `json:"team_id" db:"team_id"`
-	Name         string     `json:"name" db:"name"`
-	ScheduledDay time.Time  `json:"scheduled_day" db:"scheduled_day"`
-	StartTime    *time.Time `json:"start_time,omitempty" db:"start_time"`
-	EndTime      *time.Time `json:"end_time,omitempty" db:"end_time"`
+	ID               int64      `json:"id" db:"id"`
+	TeamID           *int64     `json:"team_id" db:"team_id"`
+	Name             string     `json:"name" db:"name"`
+	ScheduledDay     time.Time  `json:"scheduled_day" db:"scheduled_day"`
+	StartTime        *time.Time `json:"start_time,omitempty" db:"start_time"`
+	EndTime          *time.Time `json:"end_time,omitempty" db:"end_time"`
+	CompletedNotes   *string    `json:"completed_notes,omitempty"`
+	CompletionImages []string   `json:"completion_images"`
 }
 
 func NewJobRepository(db *sql.DB) JobRepository {
@@ -290,7 +292,15 @@ func (r *jobRepo) GetByWeekAndTeam(ctx context.Context, teamID int64, startDate 
 
 func (r *jobRepo) GetNamesByDateRange(ctx context.Context, startDate time.Time, endDate time.Time) ([]WeeklyJobItem, error) {
 	query := `
-		SELECT id, team_id, name, scheduled_day, start_time, end_time
+		SELECT
+			id,
+			team_id,
+			name,
+			scheduled_day,
+			start_time,
+			end_time,
+			completed_notes,
+			completion_images
 		FROM jobs
 		WHERE scheduled_day >= $1
 		  AND scheduled_day <= $2
@@ -314,8 +324,13 @@ func (r *jobRepo) GetNamesByDateRange(ctx context.Context, startDate time.Time, 
 			&item.ScheduledDay,
 			&item.StartTime,
 			&item.EndTime,
+			&item.CompletedNotes,
+			pq.Array(&item.CompletionImages),
 		); err != nil {
 			return nil, fmt.Errorf("failed to scan weekly job item: %w", err)
+		}
+		if item.CompletionImages == nil {
+			item.CompletionImages = []string{}
 		}
 		jobs = append(jobs, item)
 	}

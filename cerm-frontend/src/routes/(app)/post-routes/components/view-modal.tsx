@@ -2,7 +2,7 @@ import { component$, useSignal, $, type PropFunction } from "@builder.io/qwik";
 import type { Job } from "~/hooks/job-handling";
 import type { Team } from "~/hooks/teams-handling";
 import { IconX, IconEdit, IconTrash } from "../../../../components/ui/icons";
-import { CompletedDetailsCard } from "./completed-details-card";
+import { CompletedDetailsCard } from "../../../../components/ui/completed-details-card";
 import { MarkCompleteModal } from "./mark-complete-modal";
 import { useNotification } from "~/components/ui/notification-toast";
 import { parseServices } from "~/utils/service-utils";
