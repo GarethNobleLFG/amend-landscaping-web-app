@@ -169,7 +169,7 @@ export const useAdminDashboardWeeklyPayouts = routeLoader$<number>(
     }
 
     try {
-      const res = await fetch(`${API_BASE}/api/jobs/admin/dashboard/payouts`, {
+      const res = await fetch(`${API_BASE}/api/jobs/admin/dashboard/weekly-payout-sum`, {
         headers: { Authorization: `Bearer ${token.value}` },
       });
 

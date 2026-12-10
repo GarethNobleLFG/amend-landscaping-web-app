@@ -1,11 +1,13 @@
 import { component$ } from "@builder.io/qwik";
 import type { QRL } from "@builder.io/qwik";
+import { formatHoursAndMinutes } from "~/utils/formatters";
 
 export type DashboardMetricFormat =
   | "percentage"
   | "currency"
   | "integer"
-  | "decimal";
+  | "decimal"
+  | "duration";
 
 export interface DashboardCardProps {
   title: string;
@@ -42,6 +44,8 @@ function formatMetricValue(
         minimumFractionDigits: 1,
         maximumFractionDigits: 2,
       }).format(value);
+    case "duration":
+      return formatHoursAndMinutes(value);
   }
 }
 

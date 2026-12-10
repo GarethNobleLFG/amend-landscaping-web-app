@@ -41,6 +41,8 @@ type JobService interface {
 	GetByWeekAndTeam(ctx context.Context, teamID int64, startDate time.Time, endDate time.Time) ([]repository.JobWithProfile, error)
 	GetCurrentWeekJobs(ctx context.Context) ([]repository.WeeklyJobItem, error)
 	GetCurrentWeekNonDraftPayoutSum(ctx context.Context) (float64, error)
+	GetWeeklyHoursWorkedByTeam(ctx context.Context, teamID int64) (float64, error)
+	GetWeeklyCountsByTeam(ctx context.Context, teamID int64) (repository.WeeklyJobCompletionCounts, error)
 	UpdateJob(ctx context.Context, id int64, teamID *int64, name *string, email *string, phoneNumber *string, address *string, jobPayout *float64, scheduledDay time.Time, startTime *time.Time, endTime *time.Time, notes *string, customerSubmittedNotes *string, completedNotes *string, servicesRequested json.RawMessage, draft bool) error
 	UpdateSchedule(ctx context.Context, id int64, scheduledDay time.Time, notes *string, servicesRequested json.RawMessage) error
 	SetStartTime(ctx context.Context, id int64, startTime time.Time) error
@@ -264,6 +266,46 @@ func (s *jobService) GetCurrentWeekNonDraftPayoutSum(ctx context.Context) (float
 	}
 
 	return total, nil
+}
+
+// GetWeeklyHoursWorkedByTeam returns total hours worked for non-draft jobs
+// assigned to teamID during the current EST week.
+func (s *jobService) GetWeeklyHoursWorkedByTeam(
+	ctx context.Context,
+	teamID int64,
+) (float64, error) {
+	if teamID <= 0 {
+		return 0, fmt.Errorf("invalid team ID: %d", teamID)
+	}
+
+	startDate, endDate := utils.CurrentESTWeekRange(time.Now())
+
+	totalHours, err := s.jobRepo.GetWeeklyHoursWorkedByTeam(ctx, teamID, startDate, endDate)
+	if err != nil {
+		return 0, fmt.Errorf("failed to get weekly hours worked for team %d: %w", teamID, err)
+	}
+
+	return totalHours, nil
+}
+
+// GetWeeklyCountsByTeam returns completed and remaining non-draft job counts
+// for a specific team during the current EST week.
+func (s *jobService) GetWeeklyCountsByTeam(
+	ctx context.Context,
+	teamID int64,
+) (repository.WeeklyJobCompletionCounts, error) {
+	if teamID <= 0 {
+		return repository.WeeklyJobCompletionCounts{}, fmt.Errorf("invalid team ID")
+	}
+
+	normalizedStart, normalizedEnd := utils.CurrentESTWeekRange(time.Now())
+
+	counts, err := s.jobRepo.GetWeeklyCountsByTeam(ctx, teamID, normalizedStart, normalizedEnd)
+	if err != nil {
+		return repository.WeeklyJobCompletionCounts{}, fmt.Errorf("service failed to get weekly job counts by team: %w", err)
+	}
+
+	return counts, nil
 }
 
 // UpdateJob updates an existing job record

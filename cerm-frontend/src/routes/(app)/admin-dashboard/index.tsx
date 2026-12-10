@@ -14,7 +14,16 @@ import { AdminWeeklyHeader } from "./components/admin-weekly-header";
 import { WeeklyDayCell } from "./components/weekly-day-cell";
 import { TeamHoursHistogram, type TeamHoursItem } from "./components/team-hours-histogram";
 import { AdminDashboardCard, type TeamBreakdownItem } from "./components/admin-dashboard-card";
-import { DashboardCard } from "../dashboard-card";
+import { DashboardCard } from "../../../components/ui/dashboard-card";
+
+export {
+  useCurrentWeekJobs,
+  useTeams,
+  useAdminDashboardSummary,
+  useAdminDashboardHours,
+  useAdminDashboardApprovedActiveProfilesCount,
+  useAdminDashboardWeeklyPayouts,
+};
 
 function toBreakdownItem(row: TeamJobCount): TeamBreakdownItem {
   return {
