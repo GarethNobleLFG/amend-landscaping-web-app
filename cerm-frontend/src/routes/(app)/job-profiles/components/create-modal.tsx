@@ -1,4 +1,4 @@
-import { component$, type Signal, type PropFunction, $, useVisibleTask$, useSignal } from "@builder.io/qwik";
+import { component$, type Signal, type PropFunction, $, useSignal } from "@builder.io/qwik";
 import type { JobProfile } from "../../../../hooks/job-profile-handling";
 import { IconX } from "../../../../components/ui/icons";
 import { formatPhoneNumber } from "../../../../utils/formatters";
@@ -22,7 +22,7 @@ interface CreateModalProps {
 
 export const CreateModal = component$<CreateModalProps>(({ formData, availableServices = [], onClose$, onSubmit$ }) => {
     const isCommercial = Boolean(formData.value.is_commercial);
-    const isActive = formData.value.active ?? true;
+    const activeSignal = useSignal<boolean>(Boolean(formData.value.active));
 
     const isSubmitting = useSignal(false);
     const errorMessage = useSignal<string | null>(null);
@@ -41,7 +41,49 @@ export const CreateModal = component$<CreateModalProps>(({ formData, availableSe
 
     const handleCreate$ = $(async () => {
         if (isSubmitting.value) return;
+
+        const name = (formData.value.name || "").trim();
+        const email = (formData.value.email || "").trim();
+        const phoneNumber = (formData.value.phone_number || "").trim();
+        const address = (formData.value.address || "").trim();
+        const city = (formData.value.city || "").trim();
+        const state = (formData.value.state || "").trim();
+        const zip = (formData.value.zip || "").trim();
+
+        const missingFields: string[] = [];
+        if (!name) missingFields.push(isCommercial ? "Company Name" : "Name");
+        if (!email) missingFields.push(isCommercial ? "Company Contact Email" : "Email");
+        if (!phoneNumber) missingFields.push(isCommercial ? "Business Phone" : "Phone Number");
+        if (!address) missingFields.push(isCommercial ? "Facility / Service Address" : "Address");
+        if (!city) missingFields.push("City");
+        if (!state) missingFields.push("State");
+        if (!zip) missingFields.push("Zip");
+
+        if (missingFields.length > 0) {
+            errorMessage.value = `Please fill out all required fields: ${missingFields.join(", ")}.`;
+            return;
+        }
+
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            errorMessage.value = "Please enter a valid email address.";
+            return;
+        }
+
+        errorMessage.value = null;
         isSubmitting.value = true;
+
+        formData.value = {
+            ...formData.value,
+            name,
+            email,
+            phone_number: phoneNumber,
+            address,
+            city,
+            state,
+            zip,
+            active: Boolean(activeSignal.value),
+        };
+
         notify.loading("Creating customer profile...");
         onClose$();
 
@@ -88,9 +130,10 @@ export const CreateModal = component$<CreateModalProps>(({ formData, availableSe
                         <label class="flex items-center gap-2 cursor-pointer bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200 text-xs font-bold text-gray-700">
                             <input
                                 type="checkbox"
-                                checked={isActive}
+                                checked={activeSignal.value}
                                 onChange$={(e) => {
                                     const checked = (e.target as HTMLInputElement).checked;
+                                    activeSignal.value = checked;
                                     formData.value = { ...formData.value, active: checked };
                                 }}
                                 class="w-4 h-4 text-green-600 rounded border-gray-300 focus:ring-green-500"
@@ -116,7 +159,7 @@ export const CreateModal = component$<CreateModalProps>(({ formData, availableSe
                     <div class="mb-6 p-4 bg-red-50 border border-red-200 rounded-2xl flex items-start gap-3 text-red-800">
                         <svg class="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <circle cx="12" cy="12" r="10" />
-                            <line x1="12" y1="8" x2="12" />
+                            <line x1="12" y1="8" x2="12" y2="12" />
                             <line x1="12" y1="16" x2="12.01" y2="16" />
                         </svg>
                         <div class="flex-1 text-sm font-medium">
@@ -313,8 +356,7 @@ export const CreateModal = component$<CreateModalProps>(({ formData, availableSe
                         </button>
 
                         <button
-                            type="button"
-                            onClick$={handleCreate$}
+                            type="submit"
                             disabled={isSubmitting.value}
                             class="min-w-[130px] h-[42px] px-5 py-2.5 bg-green-600 hover:bg-green-700 active:scale-[0.98] text-white text-sm font-semibold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50"
                         >

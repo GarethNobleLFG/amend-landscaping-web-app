@@ -59,17 +59,17 @@ func (r *postgresJobProfileRepo) Create(ctx context.Context, profile *model.JobP
 	query := `
         INSERT INTO job_profiles (
             name, email, phone_number, address, city, state, zip,
-            services_requested, scheduled_date, description, approved,
+            services_requested, scheduled_date, description, active, approved,
             is_commercial, is_seen, referral_info, schedule, admin_notes, job_payout
         ) VALUES (
-            $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17
+            $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18
         ) RETURNING id, created_at, updated_at`
 
 	err := r.db.QueryRowContext(
 		ctx, query,
 		profile.Name, profile.Email, profile.PhoneNumber, profile.Address,
 		profile.City, profile.State, profile.Zip, profile.ServicesRequested,
-		profile.ScheduledDate, profile.Description, profile.Approved,
+		profile.ScheduledDate, profile.Description, profile.Active, profile.Approved,
 		profile.IsCommercial, profile.IsSeen, profile.ReferralInfo,
 		profile.Schedule, profile.AdminNotes, profile.JobPayout,
 	).Scan(&profile.ID, &profile.CreatedAt, &profile.UpdatedAt)
