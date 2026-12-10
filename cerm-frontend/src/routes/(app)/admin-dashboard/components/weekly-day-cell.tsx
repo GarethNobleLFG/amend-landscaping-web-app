@@ -3,7 +3,7 @@ import type { QRL } from "@builder.io/qwik";
 import type { Job, WeeklyJob } from "~/hooks/job-handling";
 import type { Team } from "~/hooks/teams-handling";
 import { JobEntryPill } from "~/components/ui/job-entry-pill";
-import { CompletedDetailsCard } from "../../../../../../components/ui/completed-details-card";
+import { CompletedDetailsCard } from "~/components/ui/completed-details-card";
 
 interface WeeklyDayCellProps {
   dayDate: Date;

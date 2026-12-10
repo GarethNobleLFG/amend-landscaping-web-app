@@ -85,7 +85,7 @@ export default component$(() => {
                   const userRole = (resultData.user?.role || "").toUpperCase();
 
                   if (userRole === "ADMIN") {
-                    nav("/dashboard");
+                    nav("/admin-dashboard");
                   } else {
                     nav("/job-schedule");
                   }
@@ -141,7 +141,7 @@ export default component$(() => {
                   const userRole = (resultData.user?.role || "").toUpperCase();
 
                   if (userRole === "ADMIN") {
-                    nav("/dashboard");
+                    nav("/admin-dashboard");
                   } else {
                     nav("/job-schedule");
                   }
