@@ -2,9 +2,10 @@ package service
 
 import (
 	"fmt"
+	"html"
 	"strings"
 
-	"email-service-api/internal/model"
+	"email-service-api/internal/dto"
 	"email-service-api/pkg/utils"
 )
 
@@ -14,22 +15,23 @@ func NewDenialEmailService() *DenialEmailService {
 	return &DenialEmailService{}
 }
 
-func (s *DenialEmailService) SendDenialEmail(appointment model.Appointment, customMessage string) error {
+func (s *DenialEmailService) SendDenialEmail(profile dto.JobProfileDTO, customMessage string) error {
 	// 1. Commercial text variation
 	commercialText := ""
-	if appointment.IsCommercial {
+	if profile.IsCommercial {
 		commercialText = "commercial "
 	}
 
 	// 2. Optional Custom Message HTML
 	customMessageHtml := ""
-	if strings.TrimSpace(customMessage) != "" {
+	trimmedMessage := strings.TrimSpace(customMessage)
+	if trimmedMessage != "" {
 		customMessageHtml = fmt.Sprintf(`
         <div style="background-color: #f8fafc; border-left: 4px solid #dc2626; padding: 16px; margin: 24px 0; border-radius: 4px;">
             <p style="color: #475569; font-size: 14px; margin: 0 0 8px 0; font-weight: bold; text-transform: uppercase; letter-spacing: 0.05em;">A message from our team:</p>
             <p style="color: #1e293b; font-size: 16px; margin: 0; line-height: 1.5; font-style: italic;">"%s"</p>
         </div>
-        `, customMessage)
+        `, html.EscapeString(trimmedMessage))
 	}
 
 	// 3. Construct HTML Body
@@ -61,7 +63,7 @@ func (s *DenialEmailService) SendDenialEmail(appointment model.Appointment, cust
         </div>
     `,
 		utils.CancellationHeader,
-		appointment.Name,
+		html.EscapeString(profile.Name),
 		commercialText,
 		customMessageHtml,
 		utils.StandardFooter(),
@@ -69,15 +71,15 @@ func (s *DenialEmailService) SendDenialEmail(appointment model.Appointment, cust
 
 	// 4. Determine Subject
 	subject := "Update Regarding Your Amend Landscaping Request"
-	if appointment.IsCommercial {
+	if profile.IsCommercial {
 		subject = "Update Regarding Your Commercial Landscaping Request"
 	}
 
 	// 5. Initialize SendEmailService and send
 	emailService := NewSendEmailService()
-	err := emailService.SendEmail(appointment.Email, subject, htmlBody)
+	err := emailService.SendEmail(profile.Email, subject, htmlBody)
 	if err != nil {
-		return fmt.Errorf("error sending denial email to %s: %w", appointment.Email, err)
+		return fmt.Errorf("error sending denial email to %s: %w", profile.Email, err)
 	}
 
 	return nil

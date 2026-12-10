@@ -16,6 +16,16 @@ type JobProfileHandler struct {
 	service service.JobProfileService
 }
 
+type intakeApprovalRequest struct {
+	model.JobProfile
+	CustomMessage string `json:"custom_message"`
+}
+
+type DenyIntakeProfileRequest struct {
+	CustomMessage string           `json:"custom_message"`
+	Profile       model.JobProfile `json:"profile"`
+}
+
 func NewJobProfileHandler(svc service.JobProfileService) *JobProfileHandler {
 	return &JobProfileHandler{service: svc}
 }
@@ -34,8 +44,34 @@ func (h *JobProfileHandler) Create(c *fiber.Ctx) error {
 	return c.Status(fiber.StatusCreated).JSON(profile)
 }
 
-// PUT /api/job-profiles/:id
-func (h *JobProfileHandler) Update(c *fiber.Ctx) error {
+// PUT /api/job-profiles/:id/intake-approval
+func (h *JobProfileHandler) IntakeApprovalUpdate(c *fiber.Ctx) error {
+	idStr := c.Params("id")
+
+	id, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid job profile ID format"})
+	}
+
+	var req intakeApprovalRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid request body"})
+	}
+
+	req.JobProfile.ID = id
+
+	if err := h.service.IntakeApprovalUpdate(c.UserContext(), id, &req.JobProfile, req.CustomMessage); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Job profile not found"})
+		}
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
+	}
+
+	return c.Status(fiber.StatusOK).JSON(req.JobProfile)
+}
+
+// PUT /api/job-profiles/:id/profile-management
+func (h *JobProfileHandler) UpdateInProfileManagement(c *fiber.Ctx) error {
 	idStr := c.Params("id")
 
 	id, err := strconv.ParseInt(idStr, 10, 64)
@@ -48,7 +84,7 @@ func (h *JobProfileHandler) Update(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid request body"})
 	}
 
-	if err := h.service.UpdateJobProfile(c.UserContext(), id, &profile); err != nil {
+	if err := h.service.UpdateInProfileManagement(c.UserContext(), id, &profile); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Job profile not found"})
 		}
@@ -164,6 +200,42 @@ func (h *JobProfileHandler) SearchApprovedByName(c *fiber.Ctx) error {
 	}
 
 	return c.Status(fiber.StatusOK).JSON(result)
+}
+
+func (h *JobProfileHandler) DenyIntakeProfile(c *fiber.Ctx) error {
+	id, err := c.ParamsInt("id")
+	if err != nil || id <= 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid job profile ID",
+		})
+	}
+
+	var req DenyIntakeProfileRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid request body",
+		})
+	}
+
+	// Support callers that send JobProfile fields either at top-level or nested under "profile"
+	profile := req.Profile
+	if profile.Name == "" && profile.Email == "" {
+		if err := c.BodyParser(&profile); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+				"error": "invalid profile payload",
+			})
+		}
+	}
+
+	if err := h.service.DenyIntakeProfile(c.Context(), int64(id), &profile, req.CustomMessage); err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+
+	return c.Status(fiber.StatusOK).JSON(fiber.Map{
+		"message": "intake profile denied and removed",
+	})
 }
 
 // DELETE /api/job-profiles/:id

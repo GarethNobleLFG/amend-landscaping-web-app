@@ -4,16 +4,18 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
-	"cerm-api/pkg/utils"
+	"cerm-api/internal/model"
 )
 
 type EmailRepository interface {
-	SendApprovalEmail(payload utils.EmailAppointmentPayload, customMessage string) error
-	SendDenialEmail(payload utils.EmailAppointmentPayload, customMessage string) error
+	SendApprovalEmail(profile model.JobProfile, customMessage string) error
+	SendDenialEmail(profile model.JobProfile, customMessage string) error
 }
 
 type httpEmailRepository struct {
@@ -28,28 +30,23 @@ func NewHTTPEmailRepository() EmailRepository {
 	}
 
 	return &httpEmailRepository{
-		baseURL: baseURL,
+		baseURL: strings.TrimRight(baseURL, "/"),
 		httpClient: &http.Client{
 			Timeout: 10 * time.Second,
 		},
 	}
 }
 
-type approvalRequestPayload struct {
-	Appointment   utils.EmailAppointmentPayload `json:"appointment"`
-	CustomMessage string                        `json:"custom_message"`
+type profileEmailRequestPayload struct {
+	Profile       model.JobProfile `json:"profile"`
+	CustomMessage string           `json:"custom_message"`
 }
 
-type denialRequestPayload struct {
-	Appointment   utils.EmailAppointmentPayload `json:"appointment"`
-	CustomMessage string                        `json:"custom_message"`
-}
-
-func (r *httpEmailRepository) SendApprovalEmail(payload utils.EmailAppointmentPayload, customMessage string) error {
+func (r *httpEmailRepository) SendApprovalEmail(profile model.JobProfile, customMessage string) error {
 	url := fmt.Sprintf("%s/api/emails/approve", r.baseURL)
 
-	reqPayload := approvalRequestPayload{
-		Appointment:   payload,
+	reqPayload := profileEmailRequestPayload{
+		Profile:       profile,
 		CustomMessage: customMessage,
 	}
 
@@ -58,7 +55,7 @@ func (r *httpEmailRepository) SendApprovalEmail(payload utils.EmailAppointmentPa
 		return fmt.Errorf("failed to marshal approval payload: %w", err)
 	}
 
-	req, err := http.NewRequest(http.MethodPost, url, bytes.NewBuffer(bodyBytes))
+	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(bodyBytes))
 	if err != nil {
 		return fmt.Errorf("failed to create approval HTTP request: %w", err)
 	}
@@ -70,18 +67,23 @@ func (r *httpEmailRepository) SendApprovalEmail(payload utils.EmailAppointmentPa
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("email service returned non-200 status for approval: %d", resp.StatusCode)
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		return fmt.Errorf(
+			"email service returned non-2xx status for approval: %d — %s",
+			resp.StatusCode,
+			strings.TrimSpace(string(respBody)),
+		)
 	}
 
 	return nil
 }
 
-func (r *httpEmailRepository) SendDenialEmail(payload utils.EmailAppointmentPayload, customMessage string) error {
+func (r *httpEmailRepository) SendDenialEmail(profile model.JobProfile, customMessage string) error {
 	url := fmt.Sprintf("%s/api/emails/deny", r.baseURL)
 
-	reqPayload := denialRequestPayload{
-		Appointment:   payload,
+	reqPayload := profileEmailRequestPayload{
+		Profile:       profile,
 		CustomMessage: customMessage,
 	}
 
@@ -90,7 +92,7 @@ func (r *httpEmailRepository) SendDenialEmail(payload utils.EmailAppointmentPayl
 		return fmt.Errorf("failed to marshal denial payload: %w", err)
 	}
 
-	req, err := http.NewRequest(http.MethodPost, url, bytes.NewBuffer(bodyBytes))
+	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(bodyBytes))
 	if err != nil {
 		return fmt.Errorf("failed to create denial HTTP request: %w", err)
 	}
@@ -102,8 +104,13 @@ func (r *httpEmailRepository) SendDenialEmail(payload utils.EmailAppointmentPayl
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("email service returned non-200 status for denial: %d", resp.StatusCode)
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		return fmt.Errorf(
+			"email service returned non-2xx status for denial: %d — %s",
+			resp.StatusCode,
+			strings.TrimSpace(string(respBody)),
+		)
 	}
 
 	return nil

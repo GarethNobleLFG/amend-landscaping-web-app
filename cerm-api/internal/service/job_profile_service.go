@@ -17,11 +17,13 @@ import (
 type JobProfileService interface {
 	CreateJobProfile(ctx context.Context, profile *model.JobProfile) error
 	GetJobProfileByID(ctx context.Context, id int64) (*model.JobProfile, error)
-	UpdateJobProfile(ctx context.Context, id int64, profile *model.JobProfile) error
+	IntakeApprovalUpdate(ctx context.Context, id int64, profile *model.JobProfile, customMessage string) error
+	UpdateInProfileManagement(ctx context.Context, id int64, profile *model.JobProfile) error
 	GetAllApprovedProfilesWithLatestJob(ctx context.Context, limit int, offset int) (PaginatedApprovedJobProfilesResponse, error)
 	GetUnapprovedJobProfiles(ctx context.Context) ([]model.JobProfile, error)
 	SearchApprovedProfilesWithLatestJob(ctx context.Context, nameQuery string, profileType string, limit int, offset int) (PaginatedApprovedJobProfilesResponse, error)
 	SearchApprovedJobProfilesByName(ctx context.Context, nameQuery string, limit int, offset int) (PaginatedJobProfilesResponse, error)
+	DenyIntakeProfile(ctx context.Context, id int64, profile *model.JobProfile, customMessage string) error
 	DeleteJobProfile(ctx context.Context, id int64) error
 }
 
@@ -30,10 +32,6 @@ type PaginatedJobProfilesResponse struct {
 	TotalCount int                `json:"total_count"`
 	Limit      int                `json:"limit"`
 	Offset     int                `json:"offset"`
-}
-
-type jobProfileService struct {
-	repo repository.JobProfileRepository
 }
 
 type ApprovedJobProfileItem struct {
@@ -49,8 +47,19 @@ type PaginatedApprovedJobProfilesResponse struct {
 	Offset     int                      `json:"offset"`
 }
 
-func NewJobProfileService(repo repository.JobProfileRepository) JobProfileService {
-	return &jobProfileService{repo: repo}
+type jobProfileService struct {
+	repo         repository.JobProfileRepository
+	emailService EmailService
+}
+
+func NewJobProfileService(
+	repo repository.JobProfileRepository,
+	emailService EmailService,
+) JobProfileService {
+	return &jobProfileService{
+		repo:         repo,
+		emailService: emailService,
+	}
 }
 
 func (s *jobProfileService) CreateJobProfile(ctx context.Context, profile *model.JobProfile) error {
@@ -60,11 +69,42 @@ func (s *jobProfileService) CreateJobProfile(ctx context.Context, profile *model
 	return s.repo.Create(ctx, profile)
 }
 
-func (s *jobProfileService) UpdateJobProfile(ctx context.Context, id int64, profile *model.JobProfile) error {
-	if id == 0 {
+func (s *jobProfileService) IntakeApprovalUpdate(
+	ctx context.Context,
+	id int64,
+	profile *model.JobProfile,
+	customMessage string,
+) error {
+	if id <= 0 {
 		return errors.New("invalid job profile ID")
 	}
-	return s.repo.Update(ctx, id, profile)
+	if profile == nil {
+		return errors.New("job profile is required")
+	}
+
+	profile.ID = id
+
+	if err := s.repo.IntakeApprovalUpdate(ctx, id, profile); err != nil {
+		return err
+	}
+
+	if s.emailService != nil {
+		if err := s.emailService.SendApproval(*profile, customMessage); err != nil {
+			return fmt.Errorf("profile approved, but failed to send approval email: %w", err)
+		}
+	}
+
+	return nil
+}
+
+func (s *jobProfileService) UpdateInProfileManagement(ctx context.Context, id int64, profile *model.JobProfile) error {
+	if id <= 0 {
+		return errors.New("invalid job profile ID")
+	}
+	if profile == nil {
+		return errors.New("job profile is required")
+	}
+	return s.repo.UpdateInProfileManagement(ctx, id, profile)
 }
 
 func (s *jobProfileService) GetJobProfileByID(ctx context.Context, id int64) (*model.JobProfile, error) {
@@ -214,6 +254,34 @@ func (s *jobProfileService) SearchApprovedJobProfilesByName(
 		Limit:      limit,
 		Offset:     offset,
 	}, nil
+}
+
+func (s *jobProfileService) DenyIntakeProfile(
+	ctx context.Context,
+	id int64,
+	profile *model.JobProfile,
+	customMessage string,
+) error {
+	if id <= 0 {
+		return errors.New("invalid job profile ID")
+	}
+	if profile == nil {
+		return errors.New("job profile is required")
+	}
+
+	profile.ID = id
+
+	if err := s.DeleteJobProfile(ctx, id); err != nil {
+		return err
+	}
+
+	if s.emailService != nil {
+		if err := s.emailService.SendDenial(*profile, customMessage); err != nil {
+			return fmt.Errorf("profile deleted, but failed to send denial email: %w", err)
+		}
+	}
+
+	return nil
 }
 
 func (s *jobProfileService) DeleteJobProfile(ctx context.Context, id int64) error {

@@ -18,6 +18,7 @@ type JobProfile struct {
 	ScheduledDate     *time.Time      `json:"scheduled_date,omitempty" db:"scheduled_date"`
 	Description       *string         `json:"description,omitempty" db:"description"`
 	Approved          bool            `json:"approved" db:"approved"`
+	Active            bool            `json:"active" db:"active"`
 	IsCommercial      bool            `json:"is_commercial" db:"is_commercial"`
 	IsSeen            bool            `json:"is_seen" db:"is_seen"`
 	ReferralInfo      *string         `json:"referral_info,omitempty" db:"referral_info"`

@@ -50,7 +50,8 @@ func main() {
 	adminDashboardRepo := repository.NewAdminDashboardRepository(db)
 
 	// --- Services ---
-	jobProfileService := service.NewJobProfileService(jobProfileRepo)
+	emailService := service.NewEmailService(emailRepo)
+	jobProfileService := service.NewJobProfileService(jobProfileRepo, emailService)
 	supabaseService, err := service.NewSupabaseService()
 	if err != nil {
 		log.Printf("Warning: Supabase storage service disabled: %v", err)
@@ -59,7 +60,6 @@ func main() {
 	historyService := service.NewJobProfileHistoryService(jobService)
 	amendApiService := service.NewAmendApiService(amendApiRepo)
 	userService := service.NewUserService(userRepo)
-	emailService := service.NewEmailService(emailRepo)
 	teamService := service.NewTeamService(teamRepo)
 	adminDashboardService := service.NewAdminDashboardService(adminDashboardRepo, teamService)
 

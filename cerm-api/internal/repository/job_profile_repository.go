@@ -14,7 +14,8 @@ import (
 type JobProfileRepository interface {
 	Create(ctx context.Context, profile *model.JobProfile) error
 	GetByID(ctx context.Context, id int64) (*model.JobProfile, error)
-	Update(ctx context.Context, id int64, profile *model.JobProfile) error
+	IntakeApprovalUpdate(ctx context.Context, id int64, profile *model.JobProfile) error
+	UpdateInProfileManagement(ctx context.Context, id int64, profile *model.JobProfile) error
 	GetAllApprovedWithLatestJob(
 		ctx context.Context,
 		limit int,
@@ -79,30 +80,107 @@ func (r *postgresJobProfileRepo) Create(ctx context.Context, profile *model.JobP
 	return nil
 }
 
-func (r *postgresJobProfileRepo) Update(ctx context.Context, id int64, profile *model.JobProfile) error {
-	if len(profile.ServicesRequested) == 0 {
-		profile.ServicesRequested = []byte("{}")
+func (r *postgresJobProfileRepo) IntakeApprovalUpdate(
+	ctx context.Context,
+	id int64,
+	profile *model.JobProfile,
+) error {
+	services := profile.ServicesRequested
+	if len(services) == 0 {
+		services = []byte("{}")
 	}
 
 	query := `
         UPDATE job_profiles SET
-            name = $1, email = $2, phone_number = $3, address = $4, city = $5,
-            state = $6, zip = $7, services_requested = $8, scheduled_date = $9,
-            description = $10, approved = $11, is_commercial = $12, is_seen = $13,
-            referral_info = $14, schedule = $15, admin_notes = $16, job_payout = $17,
+            name = $1,
+            address = $2,
+            city = $3,
+            state = $4,
+            zip = $5,
+            schedule = $6,
+            job_payout = $7,
+            services_requested = $8,
+            admin_notes = $9,
+            approved = true,
             updated_at = CURRENT_TIMESTAMP
-        WHERE id = $18`
+        WHERE id = $10`
 
 	res, err := r.db.ExecContext(
 		ctx, query,
-		profile.Name, profile.Email, profile.PhoneNumber, profile.Address,
-		profile.City, profile.State, profile.Zip, profile.ServicesRequested,
-		profile.ScheduledDate, profile.Description, profile.Approved,
-		profile.IsCommercial, profile.IsSeen, profile.ReferralInfo,
-		profile.Schedule, profile.AdminNotes, profile.JobPayout, id,
+		profile.Name,
+		profile.Address,
+		profile.City,
+		profile.State,
+		profile.Zip,
+		profile.Schedule,
+		profile.JobPayout,
+		services,
+		profile.AdminNotes,
+		id,
 	)
 	if err != nil {
-		return fmt.Errorf("failed to update job profile: %w", err)
+		return fmt.Errorf("failed intake approval update for job profile: %w", err)
+	}
+
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rows == 0 {
+		return sql.ErrNoRows
+	}
+
+	profile.Approved = true
+	return nil
+}
+
+func (r *postgresJobProfileRepo) UpdateInProfileManagement(
+	ctx context.Context,
+	id int64,
+	profile *model.JobProfile,
+) error {
+	services := profile.ServicesRequested
+	if len(services) == 0 {
+		services = []byte("{}")
+	}
+
+	query := `
+        UPDATE job_profiles SET
+            name = $1,
+            phone_number = $2,
+            email = $3,
+            address = $4,
+            city = $5,
+            state = $6,
+            zip = $7,
+            schedule = $8,
+            job_payout = $9,
+            services_requested = $10,
+            admin_notes = $11,
+            is_commercial = $12,
+            active = $13,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = $14`
+
+	res, err := r.db.ExecContext(
+		ctx, query,
+		profile.Name,
+		profile.PhoneNumber,
+		profile.Email,
+		profile.Address,
+		profile.City,
+		profile.State,
+		profile.Zip,
+		profile.Schedule,
+		profile.JobPayout,
+		services,
+		profile.AdminNotes,
+		profile.IsCommercial,
+		profile.Active,
+		id,
+	)
+	if err != nil {
+		return fmt.Errorf("failed profile management update for job profile: %w", err)
 	}
 
 	rows, err := res.RowsAffected()
@@ -118,7 +196,7 @@ func (r *postgresJobProfileRepo) Update(ctx context.Context, id int64, profile *
 func (r *postgresJobProfileRepo) GetByID(ctx context.Context, id int64) (*model.JobProfile, error) {
 	query := `
         SELECT id, name, email, phone_number, address, city, state, zip,
-               services_requested, scheduled_date, description, approved,
+               services_requested, scheduled_date, description, approved, active,
                is_commercial, is_seen, referral_info, schedule, admin_notes, job_payout,
                created_at, updated_at
         FROM job_profiles
@@ -128,7 +206,7 @@ func (r *postgresJobProfileRepo) GetByID(ctx context.Context, id int64) (*model.
 	err := r.db.QueryRowContext(ctx, query, id).Scan(
 		&p.ID, &p.Name, &p.Email, &p.PhoneNumber, &p.Address, &p.City,
 		&p.State, &p.Zip, &p.ServicesRequested, &p.ScheduledDate,
-		&p.Description, &p.Approved, &p.IsCommercial, &p.IsSeen,
+		&p.Description, &p.Approved, &p.Active, &p.IsCommercial, &p.IsSeen,
 		&p.ReferralInfo, &p.Schedule, &p.AdminNotes, &p.JobPayout,
 		&p.CreatedAt, &p.UpdatedAt,
 	)
@@ -158,9 +236,9 @@ func (r *postgresJobProfileRepo) GetAllApprovedWithLatestJob(
         )
         SELECT jp.id, jp.name, jp.email, jp.phone_number, jp.address, jp.city,
                jp.state, jp.zip, jp.services_requested, jp.scheduled_date,
-               jp.description, jp.approved, jp.is_commercial, jp.is_seen,
-               jp.referral_info, jp.schedule, jp.admin_notes, jp.job_payout,
-               jp.created_at, jp.updated_at,
+               jp.description, jp.approved, jp.active, jp.is_commercial,
+               jp.is_seen, jp.referral_info, jp.schedule, jp.admin_notes,
+               jp.job_payout, jp.created_at, jp.updated_at,
                lj.scheduled_day AS last_scheduled_day,
                COUNT(*) OVER() AS total_count
         FROM job_profiles jp
@@ -195,6 +273,7 @@ func (r *postgresJobProfileRepo) GetAllApprovedWithLatestJob(
 			&item.Profile.ScheduledDate,
 			&item.Profile.Description,
 			&item.Profile.Approved,
+			&item.Profile.Active,
 			&item.Profile.IsCommercial,
 			&item.Profile.IsSeen,
 			&item.Profile.ReferralInfo,
@@ -284,9 +363,9 @@ func (r *postgresJobProfileRepo) SearchApprovedByNameWithLatestJob(
 		)
 		SELECT jp.id, jp.name, jp.email, jp.phone_number, jp.address, jp.city,
 		       jp.state, jp.zip, jp.services_requested, jp.scheduled_date,
-		       jp.description, jp.approved, jp.is_commercial, jp.is_seen,
-		       jp.referral_info, jp.schedule, jp.admin_notes, jp.job_payout,
-		       jp.created_at, jp.updated_at,
+		       jp.description, jp.approved, jp.active, jp.is_commercial,
+		       jp.is_seen, jp.referral_info, jp.schedule, jp.admin_notes,
+		       jp.job_payout, jp.created_at, jp.updated_at,
 		       lj.scheduled_day AS last_scheduled_day,
 		       COUNT(*) OVER() AS total_count
 		FROM job_profiles jp
@@ -312,11 +391,10 @@ func (r *postgresJobProfileRepo) SearchApprovedByNameWithLatestJob(
 			&item.Profile.ID, &item.Profile.Name, &item.Profile.Email, &item.Profile.PhoneNumber,
 			&item.Profile.Address, &item.Profile.City, &item.Profile.State, &item.Profile.Zip,
 			&item.Profile.ServicesRequested, &item.Profile.ScheduledDate, &item.Profile.Description,
-			&item.Profile.Approved, &item.Profile.IsCommercial, &item.Profile.IsSeen,
-			&item.Profile.ReferralInfo, &item.Profile.Schedule, &item.Profile.AdminNotes,
-			&item.Profile.JobPayout, &item.Profile.CreatedAt, &item.Profile.UpdatedAt,
-			&item.LastScheduledDay,
-			&totalCount,
+			&item.Profile.Approved, &item.Profile.Active, &item.Profile.IsCommercial,
+			&item.Profile.IsSeen, &item.Profile.ReferralInfo, &item.Profile.Schedule,
+			&item.Profile.AdminNotes, &item.Profile.JobPayout, &item.Profile.CreatedAt,
+			&item.Profile.UpdatedAt, &item.LastScheduledDay, &totalCount,
 		); err != nil {
 			return nil, 0, fmt.Errorf("scan searched job profile: %w", err)
 		}
@@ -341,12 +419,13 @@ func (r *postgresJobProfileRepo) SearchApprovedByName(
 
 	query := `
 		SELECT id, name, email, phone_number, address, city, state, zip,
-		       services_requested, scheduled_date, description, approved,
+		       services_requested, scheduled_date, description, approved, active,
 		       is_commercial, is_seen, referral_info, schedule, admin_notes, job_payout,
 		       created_at, updated_at,
 		       COUNT(*) OVER() AS total_count
 		FROM job_profiles
 		WHERE approved = true
+		  AND active = true
 		  AND name ILIKE $1 ESCAPE '\'
 		ORDER BY created_at DESC, id DESC
 		LIMIT $2 OFFSET $3`
@@ -365,7 +444,7 @@ func (r *postgresJobProfileRepo) SearchApprovedByName(
 		if err := rows.Scan(
 			&p.ID, &p.Name, &p.Email, &p.PhoneNumber, &p.Address, &p.City,
 			&p.State, &p.Zip, &p.ServicesRequested, &p.ScheduledDate,
-			&p.Description, &p.Approved, &p.IsCommercial, &p.IsSeen,
+			&p.Description, &p.Approved, &p.Active, &p.IsCommercial, &p.IsSeen,
 			&p.ReferralInfo, &p.Schedule, &p.AdminNotes, &p.JobPayout,
 			&p.CreatedAt, &p.UpdatedAt,
 			&totalCount,

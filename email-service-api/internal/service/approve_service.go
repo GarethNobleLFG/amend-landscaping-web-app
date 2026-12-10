@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"email-service-api/internal/model"
+	"email-service-api/internal/dto"
 	"email-service-api/pkg/utils"
 )
 
@@ -15,20 +15,12 @@ func NewApprovalEmailService() *ApprovalEmailService {
 	return &ApprovalEmailService{}
 }
 
-func (s *ApprovalEmailService) SendApprovalEmail(appointment model.Appointment, customMessage string) error {
+func (s *ApprovalEmailService) SendApprovalEmail(profile dto.JobProfileDTO, customMessage string) error {
 	// 1. Parse Services Requested
 	servicesList := "None specified"
-	if appointment.ServicesRequested != nil {
+	if len(profile.ServicesRequested) > 0 {
 		var servicesMap map[string]bool
-
-		switch v := appointment.ServicesRequested.(type) {
-		case map[string]bool:
-			servicesMap = v
-		case string:
-			_ = json.Unmarshal([]byte(v), &servicesMap)
-		}
-
-		if len(servicesMap) > 0 {
+		if err := json.Unmarshal(profile.ServicesRequested, &servicesMap); err == nil && len(servicesMap) > 0 {
 			var parsedServices []string
 			for key, active := range servicesMap {
 				if active {
@@ -63,7 +55,7 @@ func (s *ApprovalEmailService) SendApprovalEmail(appointment model.Appointment, 
 	commercialText := ""
 	commercialPropertyText := "Residential Property"
 	commercialTitle := ""
-	if appointment.IsCommercial {
+	if profile.IsCommercial {
 		commercialText = "commercial "
 		commercialPropertyText = "Commercial Property"
 		commercialTitle = "Commercial "
@@ -108,11 +100,11 @@ func (s *ApprovalEmailService) SendApprovalEmail(appointment model.Appointment, 
         </div>
     `,
 		utils.ApprovalHeader,
-		appointment.Name,
+		profile.Name,
 		commercialText,
 		customMessageHtml,
 		commercialTitle,
-		appointment.Address,
+		profile.Address,
 		servicesList,
 		commercialPropertyText,
 		commercialText,
@@ -124,9 +116,9 @@ func (s *ApprovalEmailService) SendApprovalEmail(appointment model.Appointment, 
 
 	// 6. Initialize the Email Service on its own and send
 	emailService := NewSendEmailService()
-	err := emailService.SendEmail(appointment.Email, subject, htmlBody)
+	err := emailService.SendEmail(profile.Email, subject, htmlBody)
 	if err != nil {
-		return fmt.Errorf("error sending approval email to %s: %w", appointment.Email, err)
+		return fmt.Errorf("error sending approval email to %s: %w", profile.Email, err)
 	}
 
 	return nil
