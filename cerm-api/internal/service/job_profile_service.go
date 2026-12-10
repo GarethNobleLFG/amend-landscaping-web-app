@@ -22,6 +22,7 @@ type JobProfileService interface {
 	GetAllApprovedProfilesWithLatestJob(ctx context.Context, limit int, offset int) (PaginatedApprovedJobProfilesResponse, error)
 	GetUnapprovedJobProfiles(ctx context.Context) ([]model.JobProfile, error)
 	SearchApprovedProfilesWithLatestJob(ctx context.Context, nameQuery string, profileType string, limit int, offset int) (PaginatedApprovedJobProfilesResponse, error)
+	CountApprovedAndActive(ctx context.Context) (int, error)
 	SearchApprovedJobProfilesByName(ctx context.Context, nameQuery string, limit int, offset int) (PaginatedJobProfilesResponse, error)
 	DenyIntakeProfile(ctx context.Context, id int64, profile *model.JobProfile, customMessage string) error
 	DeleteJobProfile(ctx context.Context, id int64) error
@@ -187,6 +188,14 @@ func (s *jobProfileService) GetAllApprovedProfilesWithLatestJob(
 		Limit:      limit,
 		Offset:     offset,
 	}, nil
+}
+
+func (s *jobProfileService) CountApprovedAndActive(ctx context.Context) (int, error) {
+	count, err := s.repo.CountApprovedAndActive(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("count approved and active job profiles: %w", err)
+	}
+	return count, nil
 }
 
 func (s *jobProfileService) GetUnapprovedJobProfiles(ctx context.Context) ([]model.JobProfile, error) {

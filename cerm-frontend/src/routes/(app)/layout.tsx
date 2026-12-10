@@ -41,11 +41,18 @@ export default component$(() => {
   // Dynamically constructed navigation configuration based on state
   const navigationConfig: NavItem[] = [
     {
-      id: "dashboard",
-      label: "Dashboard",
-      href: "/dashboard/",
+      id: "admin-dashboard",
+      label: "Admin Dashboard",
+      href: "/admin-dashboard/",
       icon: IconDashboard,
-      roles: ["ADMIN", "TEAM LEAD", "EMPLOYEE"],
+      roles: ["ADMIN"],
+    },
+    {
+      id: "user-dashboard",
+      label: "User Dashboard",
+      href: "/user-dashboard/",
+      icon: IconDashboard,
+      roles: ["TEAM LEAD", "EMPLOYEE"],
     },
     {
       id: "job-schedule",

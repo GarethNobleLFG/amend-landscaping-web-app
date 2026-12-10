@@ -20,6 +20,9 @@ type JobRepository interface {
 	GetByMonthAndYear(ctx context.Context, month int, year int) ([]JobWithProfile, error)
 	GetByWeekAndTeam(ctx context.Context, teamID int64, startDate time.Time, endDate time.Time) ([]JobWithProfile, error)
 	GetNamesByDateRange(ctx context.Context, startDate time.Time, endDate time.Time) ([]WeeklyJobItem, error)
+	GetWeeklyNonDraftPayoutSum(ctx context.Context, startDate time.Time, endDate time.Time) (float64, error)
+	GetWeeklyHoursWorkedByTeam(ctx context.Context, teamID int64, startDate time.Time, endDate time.Time) (float64, error)
+	GetWeeklyCountsByTeam(ctx context.Context, teamID int64, startDate time.Time, endDate time.Time) (WeeklyJobCompletionCounts, error)
 	Update(ctx context.Context, job *model.Job) error
 	UpdateSchedule(ctx context.Context, id int64, scheduledDay time.Time, notes *string, servicesRequested json.RawMessage) error
 	SetStartTime(ctx context.Context, id int64, startTime time.Time) error
@@ -60,6 +63,11 @@ type WeeklyJobItem struct {
 	EndTime          *time.Time `json:"end_time,omitempty" db:"end_time"`
 	CompletedNotes   *string    `json:"completed_notes,omitempty"`
 	CompletionImages []string   `json:"completion_images"`
+}
+
+type WeeklyJobCompletionCounts struct {
+	Completed int `json:"completed"`
+	Remaining int `json:"remaining"`
 }
 
 func NewJobRepository(db *sql.DB) JobRepository {
@@ -342,6 +350,58 @@ func (r *jobRepo) GetNamesByDateRange(ctx context.Context, startDate time.Time, 
 	return jobs, nil
 }
 
+// GetWeeklyNonDraftPayoutSum returns the total job_payout sum for non-draft jobs within [startDate, endDate]
+func (r *jobRepo) GetWeeklyNonDraftPayoutSum(
+	ctx context.Context,
+	startDate time.Time,
+	endDate time.Time,
+) (float64, error) {
+	query := `
+		SELECT COALESCE(SUM(job_payout), 0)::float8
+		FROM jobs
+		WHERE scheduled_day >= $1
+		  AND scheduled_day <= $2
+		  AND draft = FALSE
+	`
+
+	var total float64
+	if err := r.db.QueryRowContext(ctx, query, startDate, endDate).Scan(&total); err != nil {
+		return 0, fmt.Errorf("failed to sum weekly non-draft job payouts: %w", err)
+	}
+
+	return total, nil
+}
+
+// GetWeeklyHoursWorkedByTeam returns total hours worked for non-draft completed jobs
+// assigned to teamID within [startDate, endDate].
+func (r *jobRepo) GetWeeklyHoursWorkedByTeam(
+	ctx context.Context,
+	teamID int64,
+	startDate time.Time,
+	endDate time.Time,
+) (float64, error) {
+	query := `
+		SELECT COALESCE(
+			SUM(EXTRACT(EPOCH FROM (end_time - start_time)) / 3600.0),
+			0
+		)::float8
+		FROM jobs
+		WHERE scheduled_day >= $1
+		  AND scheduled_day <= $2
+		  AND draft = FALSE
+		  AND team_id = $3
+		  AND start_time IS NOT NULL
+		  AND end_time IS NOT NULL
+	`
+
+	var totalHours float64
+	if err := r.db.QueryRowContext(ctx, query, startDate, endDate, teamID).Scan(&totalHours); err != nil {
+		return 0, fmt.Errorf("failed to sum weekly hours worked for team %d: %w", teamID, err)
+	}
+
+	return totalHours, nil
+}
+
 // Update modifies an existing job record by ID
 func (r *jobRepo) Update(ctx context.Context, job *model.Job) error {
 	if len(job.ServicesRequested) == 0 {
@@ -401,6 +461,36 @@ func (r *jobRepo) Update(ctx context.Context, job *model.Job) error {
 	}
 
 	return nil
+}
+
+// GetWeeklyCountsByTeam returns counts of completed and remaining non-draft jobs
+// for a specific team within the inclusive date range [startDate, endDate].
+func (r *jobRepo) GetWeeklyCountsByTeam(
+	ctx context.Context,
+	teamID int64,
+	startDate time.Time,
+	endDate time.Time,
+) (WeeklyJobCompletionCounts, error) {
+	query := `
+		SELECT
+			COALESCE(COUNT(*) FILTER (WHERE end_time IS NOT NULL), 0)::int AS completed,
+			COALESCE(COUNT(*) FILTER (WHERE end_time IS NULL), 0)::int AS remaining
+		FROM jobs
+		WHERE team_id = $1
+		  AND scheduled_day >= $2
+		  AND scheduled_day <= $3
+		  AND draft = FALSE
+	`
+
+	var counts WeeklyJobCompletionCounts
+	if err := r.db.QueryRowContext(ctx, query, teamID, startDate, endDate).Scan(
+		&counts.Completed,
+		&counts.Remaining,
+	); err != nil {
+		return WeeklyJobCompletionCounts{}, fmt.Errorf("failed to get weekly job counts by team: %w", err)
+	}
+
+	return counts, nil
 }
 
 // UpdateSchedule updates scheduled_day, notes, and services_requested without altering time tracking fields

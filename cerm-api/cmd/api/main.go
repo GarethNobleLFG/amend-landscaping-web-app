@@ -61,7 +61,8 @@ func main() {
 	amendApiService := service.NewAmendApiService(amendApiRepo)
 	userService := service.NewUserService(userRepo)
 	teamService := service.NewTeamService(teamRepo)
-	adminDashboardService := service.NewAdminDashboardService(adminDashboardRepo, teamService)
+	adminDashboardService := service.NewAdminDashboardService(adminDashboardRepo, teamService, jobProfileService, jobService)
+	userDashboardService := service.NewUserDashboardService(jobService)
 
 	// --- Handlers ---
 	jobProfileHandler := handler.NewJobProfileHandler(jobProfileService)
@@ -72,6 +73,7 @@ func main() {
 	jobHandler := handler.NewJobHandler(jobService)
 	teamHandler := handler.NewTeamHandler(teamService)
 	adminDashboardHandler := handler.NewAdminDashboardHandler(adminDashboardService)
+	userDashboardHandler := handler.NewUserDashboardHandler(userDashboardService)
 
 	router.SetupRoutes(
 		app,
@@ -83,6 +85,7 @@ func main() {
 		jobHandler,
 		teamHandler,
 		adminDashboardHandler,
+		userDashboardHandler,
 	)
 
 	log.Fatal(app.Listen(":8080"))

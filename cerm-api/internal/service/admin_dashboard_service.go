@@ -7,42 +7,35 @@ import (
 
 	"cerm-api/internal/model"
 	"cerm-api/internal/repository"
+	"cerm-api/pkg/utils"
 )
 
 type AdminDashboardService interface {
 	GetCurrentWeekJobStatusSummary(ctx context.Context) (*repository.WeeklyJobStatusSummary, error)
 	GetCurrentWeekTeamHours(ctx context.Context) ([]repository.TeamHoursWorked, error)
+	GetApprovedActiveProfilesCount(ctx context.Context) (int, error)
+	GetCurrentWeekNonDraftPayoutSum(ctx context.Context) (float64, error)
 }
 
 type adminDashboardService struct {
-	repo        repository.AdminDashboardRepository
-	teamService TeamService
+	repo              repository.AdminDashboardRepository
+	teamService       TeamService
+	jobProfileService JobProfileService
+	jobService        JobService
 }
 
 func NewAdminDashboardService(
 	repo repository.AdminDashboardRepository,
 	teamService TeamService,
+	jobProfileService JobProfileService,
+	jobService JobService,
 ) AdminDashboardService {
 	return &adminDashboardService{
-		repo:        repo,
-		teamService: teamService,
+		repo:              repo,
+		teamService:       teamService,
+		jobProfileService: jobProfileService,
+		jobService:        jobService,
 	}
-}
-
-func currentESTWeekRange(now time.Time) (time.Time, time.Time) {
-	est := time.FixedZone("EST", -5*3600)
-	nowEST := now.In(est)
-
-	// Days since Monday (Monday = 0, Tuesday = 1, ..., Sunday = 6)
-	daysSinceMonday := (int(nowEST.Weekday()) + 6) % 7
-
-	monday := nowEST.AddDate(0, 0, -daysSinceMonday)
-	sunday := monday.AddDate(0, 0, 6)
-
-	startDate := time.Date(monday.Year(), monday.Month(), monday.Day(), 0, 0, 0, 0, est)
-	endDate := time.Date(sunday.Year(), sunday.Month(), sunday.Day(), 23, 59, 59, 999999999, est)
-
-	return startDate, endDate
 }
 
 func (s *adminDashboardService) GetCurrentWeekJobStatusSummary(
@@ -52,7 +45,7 @@ func (s *adminDashboardService) GetCurrentWeekJobStatusSummary(
 		return nil, fmt.Errorf("failed to load teams: %w", err)
 	}
 
-	startDate, endDate := currentESTWeekRange(time.Now())
+	startDate, endDate := utils.CurrentESTWeekRange(time.Now())
 	summary, err := s.repo.GetWeeklyJobStatusSummary(ctx, startDate, endDate, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get weekly job status summary: %w", err)
@@ -69,7 +62,7 @@ func (s *adminDashboardService) GetCurrentWeekTeamHours(
 		return nil, fmt.Errorf("failed to load teams: %w", err)
 	}
 
-	startDate, endDate := currentESTWeekRange(time.Now())
+	startDate, endDate := utils.CurrentESTWeekRange(time.Now())
 	rows, err := s.repo.GetWeeklyTeamHours(ctx, startDate, endDate, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get weekly team hours: %w", err)
@@ -105,6 +98,26 @@ func (s *adminDashboardService) GetCurrentWeekTeamHours(
 	}
 
 	return result, nil
+}
+
+func (s *adminDashboardService) GetApprovedActiveProfilesCount(
+	ctx context.Context,
+) (int, error) {
+	count, err := s.jobProfileService.CountApprovedAndActive(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("failed to get approved and active job profiles count: %w", err)
+	}
+	return count, nil
+}
+
+func (s *adminDashboardService) GetCurrentWeekNonDraftPayoutSum(
+	ctx context.Context,
+) (float64, error) {
+	total, err := s.jobService.GetCurrentWeekNonDraftPayoutSum(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("failed to get current week non-draft job payout sum: %w", err)
+	}
+	return total, nil
 }
 
 var _ []*model.Team

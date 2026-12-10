@@ -122,6 +122,11 @@ export const useCreateJobProfile = globalAction$(
     const token = cookie.get("cerm_token");
     if (!token) return fail(401, { message: "Unauthorized" });
 
+    const payload = {
+      ...data,
+      active: Boolean(data.active),
+    };
+
     try {
       const res = await fetch(`${API_BASE}/api/job-profiles`, {
         method: "POST",
@@ -129,7 +134,7 @@ export const useCreateJobProfile = globalAction$(
           "Content-Type": "application/json",
           Authorization: `Bearer ${token.value}`,
         },
-        body: JSON.stringify(data),
+        body: JSON.stringify(payload),
       });
 
       const json = await res.json();
@@ -151,6 +156,7 @@ export const useCreateJobProfile = globalAction$(
     city: z.string().min(1, "City is required"),
     state: z.string().min(1, "State is required"),
     zip: z.string().min(1, "Zip is required"),
+    active: z.boolean().optional(),
     approved: z.boolean().optional(),
     is_commercial: z.boolean().optional(),
     services_requested: z.any().optional(),
