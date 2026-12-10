@@ -1,27 +1,26 @@
 import { component$, useSignal, $ } from "@builder.io/qwik";
 import {
   useUnapprovedProfiles,
-  useUpdateJobProfile,
+  useIntakeApprovalUpdate,
+  useDenyIntakeProfile,
   useDeleteJobProfile,
   type JobProfile,
 } from "../../../hooks/job-profile-handling";
 import { useAmendServices } from "../../../hooks/amend-api-handling";
-import { useApproveJob, useDenyJob } from "../../../hooks/email-services";
 import { useNotification } from "~/components/ui/notification-toast";
 import { IntakeCard } from "./components/intake-card";
 import { DescriptionModal } from "./components/description-modal";
 import { ApproveModal } from "./components/approve-modal";
 import { DeleteModal } from "../../../components/ui/delete-modal";
 
-export { useUpdateJobProfile, useDeleteJobProfile, useAmendServices, useApproveJob, useDenyJob };
+export { useIntakeApprovalUpdate, useDeleteJobProfile, useAmendServices, useDenyIntakeProfile };
 
 export default component$(() => {
   const profilesSignal = useUnapprovedProfiles();
   const servicesSignal = useAmendServices();
-  const updateAction = useUpdateJobProfile();
+  const intakeApprovalAction = useIntakeApprovalUpdate();
   const deleteAction = useDeleteJobProfile();
-  const approveEmailAction = useApproveJob();
-  const denyEmailAction = useDenyJob();
+  const denyIntakeAction = useDenyIntakeProfile();
   const notify = useNotification();
 
   const selectedProfile = useSignal<JobProfile | null>(null);
@@ -68,17 +67,23 @@ export default component$(() => {
   const handleApproveSubmit = $(async () => {
     if (!editFormData.value.id) return { status: 400, success: false };
 
-    // 1. Update the job profile in the DB
-    const res = await updateAction.submit(editFormData.value as any);
+    const res = await intakeApprovalAction.submit({
+      id: editFormData.value.id,
+      name: editFormData.value.name ?? "",
+      email: editFormData.value.email ?? "",
+      address: editFormData.value.address ?? "",
+      city: editFormData.value.city ?? "",
+      state: editFormData.value.state ?? "",
+      zip: editFormData.value.zip ?? "",
+      schedule: editFormData.value.schedule ?? null,
+      job_payout: editFormData.value.job_payout ?? null,
+      services_requested: editFormData.value.services_requested,
+      admin_notes: editFormData.value.admin_notes ?? null,
+      custom_message: customMessage.value || null,
+    });
     if (res.status !== 200 && !res.value?.success) {
       return res;
     }
-
-    // 2. Trigger the approval email
-    await approveEmailAction.submit({
-      jobProfile: editFormData.value as JobProfile,
-      customMessage: customMessage.value,
-    });
 
     return res;
   });
@@ -86,7 +91,6 @@ export default component$(() => {
   const handleDenyConfirm = $(async () => {
     if (!selectedProfile.value?.id) return;
 
-    // Capture current values before closing the modal resets the signals
     const profileToDeny = { ...selectedProfile.value };
     const messageToSend = customMessage.value;
 
@@ -94,20 +98,29 @@ export default component$(() => {
     closeModal();
 
     try {
-      // 1. Trigger the denial email
-      await denyEmailAction.submit({
-        jobProfile: profileToDeny,
-        customMessage: messageToSend,
+      const res = await denyIntakeAction.submit({
+        id: profileToDeny.id,
+        custom_message: messageToSend,
+        name: profileToDeny.name ?? "",
+        email: profileToDeny.email ?? "",
+        phone_number: profileToDeny.phone_number ?? "",
+        address: profileToDeny.address ?? "",
+        city: profileToDeny.city ?? "",
+        state: profileToDeny.state ?? "",
+        zip: profileToDeny.zip ?? "",
+        is_commercial: Boolean(profileToDeny.is_commercial),
+        services_requested: profileToDeny.services_requested ?? null,
+        description: profileToDeny.description ?? null,
+        admin_notes: profileToDeny.admin_notes ?? null,
+        schedule: profileToDeny.schedule ?? null,
       });
 
-      // 2. Delete the profile
-      const res = await deleteAction.submit({ id: profileToDeny.id });
       const isOk = res?.status === 200 || res?.value?.success;
 
       if (isOk) {
         notify.success("Intake request denied and deleted.");
       } else {
-        notify.error(res?.value?.message || "Failed to delete intake profile.");
+        notify.error(res?.value?.message || "Failed to deny intake profile.");
       }
     } catch (err) {
       console.error(err);

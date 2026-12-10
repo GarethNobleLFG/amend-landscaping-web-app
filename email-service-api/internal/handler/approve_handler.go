@@ -1,14 +1,16 @@
 package handler
 
 import (
-	"email-service-api/internal/model"
-	services "email-service-api/internal/service"
+	"strings"
+
+	"email-service-api/internal/dto"
+	"email-service-api/internal/service"
 
 	"github.com/gofiber/fiber/v2"
 )
 
 type ApprovalEmailRequest struct {
-	Appointment   model.Appointment `json:"appointment"`
+	Profile       dto.JobProfileDTO `json:"profile"`
 	CustomMessage string            `json:"custom_message"`
 }
 
@@ -17,20 +19,20 @@ func SendApprovalEmailHandler(c *fiber.Ctx) error {
 
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Cannot parse JSON request body",
+			"error":  "Cannot parse JSON request body",
+			"detail": err.Error(),
 		})
 	}
 
-	// Basic validation
-	if req.Appointment.Email == "" || req.Appointment.Name == "" {
+	if strings.TrimSpace(req.Profile.Email) == "" || strings.TrimSpace(req.Profile.Name) == "" {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Missing required appointment fields (name and email are required)",
+			"error": "Missing required profile fields (name and email are required)",
 		})
 	}
 
-	approvalService := services.NewApprovalEmailService()
+	approvalService := service.NewApprovalEmailService()
 
-	err := approvalService.SendApprovalEmail(req.Appointment, req.CustomMessage)
+	err := approvalService.SendApprovalEmail(req.Profile, req.CustomMessage)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"error": err.Error(),

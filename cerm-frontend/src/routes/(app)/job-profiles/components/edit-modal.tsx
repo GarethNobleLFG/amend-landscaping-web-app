@@ -22,6 +22,7 @@ interface EditModalProps {
 
 export const EditModal = component$<EditModalProps>(({ formData, availableServices = [], onClose$, onSubmit$ }) => {
     const isCommercial = Boolean(formData.value.is_commercial);
+    const isActive = formData.value.active ?? true;
     const isSubmitting = useSignal(false);
 
     // Reactive services signal mapped from formData
@@ -72,7 +73,7 @@ export const EditModal = component$<EditModalProps>(({ formData, availableServic
                     <IconX class="w-5 h-5" />
                 </button>
 
-                {/* Header with Commercial Toggle/Indicator */}
+                {/* Header with Active & Commercial Toggles */}
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-100">
                     <div>
                         <span class="text-xs font-bold uppercase tracking-wider text-gray-400">
@@ -82,7 +83,19 @@ export const EditModal = component$<EditModalProps>(({ formData, availableServic
                             {formData.value.name || "Edit Profile"}
                         </h3>
                     </div>
-                    <div class="flex items-center gap-3">
+                    <div class="flex items-center gap-2.5">
+                        <label class="flex items-center gap-2 cursor-pointer bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200 text-xs font-bold text-gray-700">
+                            <input
+                                type="checkbox"
+                                checked={isActive}
+                                onChange$={(e) => {
+                                    const checked = (e.target as HTMLInputElement).checked;
+                                    formData.value = { ...formData.value, active: checked };
+                                }}
+                                class="w-4 h-4 text-green-600 rounded border-gray-300 focus:ring-green-500"
+                            />
+                            Active
+                        </label>
                         <label class="flex items-center gap-2 cursor-pointer bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200 text-xs font-bold text-gray-700">
                             <input
                                 type="checkbox"

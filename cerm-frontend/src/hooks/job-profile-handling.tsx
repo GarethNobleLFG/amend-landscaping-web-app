@@ -15,6 +15,7 @@ export interface JobProfile {
   scheduled_date?: string | null;
   description?: string | null;
   approved: boolean;
+  active: boolean;
   is_commercial: boolean;
   is_seen: boolean;
   referral_info?: string | null;
@@ -101,10 +102,8 @@ export const useUnapprovedProfiles = routeLoader$<JobProfile[]>(async ({ cookie,
       headers: { Authorization: `Bearer ${token.value}` },
     });
 
-    /* 
-- TODO: This is not the best practice approach to handling an issue like this. Flagging this for now until
-- I can figure out how to handle it cleanly within the current codebase.
-     */ 
+    // TODO: This is not the best practice approach to handling an issue like this. Flagging this for now until
+    // I can figure out how to handle it cleanly within the current codebase.
     if (res.status === 401 || res.status === 403) {
       return [];
     }
@@ -163,7 +162,54 @@ export const useCreateJobProfile = globalAction$(
   })
 );
 
-export const useUpdateJobProfile = globalAction$(
+export const useIntakeApprovalUpdate = globalAction$(
+  async (data, { fail, cookie }) => {
+    const token = cookie.get("cerm_token");
+    if (!token) return fail(401, { message: "Unauthorized" });
+
+    const { id, custom_message, ...payload } = data;
+
+    try {
+      const res = await fetch(`${API_BASE}/api/job-profiles/${id}/intake-approval`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token.value}`,
+        },
+        body: JSON.stringify({
+          ...payload,
+          ...(custom_message !== undefined ? { custom_message } : {}),
+        }),
+      });
+
+      const json = await res.json();
+
+      if (!res.ok) {
+        return fail(res.status, { message: json.error ?? "Failed to update profile" });
+      }
+
+      return { success: true, profile: json };
+    } catch {
+      return fail(500, { message: "Network error. Please try again." });
+    }
+  },
+  zod$({
+    id: z.coerce.number(),
+    name: z.string().min(1, "Name is required"),
+    email: z.string().email("Valid email is required").optional(),
+    address: z.string().min(1, "Address is required"),
+    city: z.string().min(1, "City is required"),
+    state: z.string().min(1, "State is required"),
+    zip: z.string().min(1, "Zip is required"),
+    schedule: z.string().optional().nullable(),
+    job_payout: z.coerce.number().optional().nullable(),
+    services_requested: z.any().optional(),
+    admin_notes: z.string().optional().nullable(),
+    custom_message: z.string().optional().nullable(),
+  })
+);
+
+export const useUpdateInProfileManagement = globalAction$(
   async (data, { fail, cookie }) => {
     const token = cookie.get("cerm_token");
     if (!token) return fail(401, { message: "Unauthorized" });
@@ -171,7 +217,7 @@ export const useUpdateJobProfile = globalAction$(
     const { id, ...payload } = data;
 
     try {
-      const res = await fetch(`${API_BASE}/api/job-profiles/${id}`, {
+      const res = await fetch(`${API_BASE}/api/job-profiles/${id}/profile-management`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
@@ -194,21 +240,18 @@ export const useUpdateJobProfile = globalAction$(
   zod$({
     id: z.coerce.number(),
     name: z.string().min(1, "Name is required"),
-    email: z.string().email("Invalid email address"),
     phone_number: z.string().min(1, "Phone number is required"),
+    email: z.string().email("Invalid email address"),
     address: z.string().min(1, "Address is required"),
     city: z.string().min(1, "City is required"),
     state: z.string().min(1, "State is required"),
     zip: z.string().min(1, "Zip is required"),
-    approved: z.boolean().optional(),
-    is_commercial: z.boolean().optional(),
-    is_seen: z.boolean().optional(),
-    description: z.string().optional().nullable(),
-    admin_notes: z.string().optional().nullable(),
-    referral_info: z.string().optional().nullable(),
     schedule: z.string().optional().nullable(),
     job_payout: z.coerce.number().optional().nullable(),
     services_requested: z.any().optional(),
+    admin_notes: z.string().optional().nullable(),
+    is_commercial: z.boolean().optional(),
+    active: z.boolean().optional(),
   })
 );
 
@@ -339,6 +382,57 @@ export const useGetJobProfileHistory = globalAction$(
   },
   zod$({
     id: z.coerce.number().int().positive(),
+  })
+);
+
+export const useDenyIntakeProfile = globalAction$(
+  async (data, { fail, cookie }) => {
+    const token = cookie.get("cerm_token");
+    if (!token) return fail(401, { message: "Unauthorized" });
+
+    const { id, custom_message, ...profile } = data;
+
+    try {
+      const res = await fetch(`${API_BASE}/api/job-profiles/${id}/deny`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token.value}`,
+        },
+        body: JSON.stringify({
+          custom_message: custom_message ?? "",
+          profile,
+        }),
+      });
+
+      const json = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        return fail(res.status, {
+          message: json.error ?? json.message ?? "Failed to deny intake profile",
+        });
+      }
+
+      return { success: true, message: json.message ?? "Intake profile denied" };
+    } catch {
+      return fail(500, { message: "Network error. Please try again." });
+    }
+  },
+  zod$({
+    id: z.coerce.number(),
+    custom_message: z.string().optional().default(""),
+    name: z.string().optional().default(""),
+    email: z.string().optional().default(""),
+    phone_number: z.string().optional().default(""),
+    address: z.string().optional().default(""),
+    city: z.string().optional().default(""),
+    state: z.string().optional().default(""),
+    zip: z.string().optional().default(""),
+    is_commercial: z.boolean().optional().default(false),
+    services_requested: z.union([z.record(z.boolean()), z.string()]).optional().nullable(),
+    description: z.string().optional().nullable(),
+    admin_notes: z.string().optional().nullable(),
+    schedule: z.string().optional().nullable(),
   })
 );
 

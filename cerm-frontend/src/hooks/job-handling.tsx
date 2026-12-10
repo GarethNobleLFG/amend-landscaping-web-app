@@ -64,6 +64,17 @@ export interface CompleteTeamJobResult {
   completion_images: string[];
 }
 
+export interface WeeklyJob {
+  id: number;
+  name: string;
+  team_id: number | null;
+  scheduled_day: string;
+  start_time?: string | null;
+  end_time?: string | null;
+  completed_notes?: string | null;
+  completion_images?: string[];
+}
+
 export const useJobs = routeLoader$<Job[]>(async ({ cookie, redirect }) => {
   const token = cookie.get("cerm_token");
 
@@ -152,6 +163,50 @@ export const useJobsByWeekAndTeam = routeLoader$<Job[]>(async ({ cookie, redirec
     return Array.isArray(jobs) ? jobs : [];
   } catch (err) {
     console.error("Error fetching weekly team jobs:", err);
+    return [];
+  }
+});
+
+function normalizeWeeklyJob(raw: unknown): WeeklyJob {
+  const row = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+
+  return {
+    id: Number(row.id ?? 0),
+    name: typeof row.name === "string" ? row.name : "",
+    team_id: typeof row.team_id === "number" ? row.team_id : null,
+    scheduled_day: typeof row.scheduled_day === "string" ? row.scheduled_day : "",
+    start_time: typeof row.start_time === "string" ? row.start_time : null,
+    end_time: typeof row.end_time === "string" ? row.end_time : null,
+    completed_notes: typeof row.completed_notes === "string" ? row.completed_notes : "",
+    completion_images: Array.isArray(row.completion_images)
+      ? row.completion_images.filter((url): url is string => typeof url === "string")
+      : [],
+  };
+}
+
+export const useCurrentWeekJobs = routeLoader$<WeeklyJob[]>(async ({ cookie, redirect }) => {
+  const token = cookie.get("cerm_token");
+
+  if (!token) {
+    throw redirect(302, "/");
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}/api/jobs/admin/week`, {
+      headers: { Authorization: `Bearer ${token.value}` },
+    });
+
+    if (res.status === 404) {
+      return [];
+    }
+
+    if (!res.ok) throw new Error("Failed to fetch current week jobs");
+
+    const json = await res.json();
+    const jobs = json.data ?? json;
+    return Array.isArray(jobs) ? jobs.map(normalizeWeeklyJob) : [];
+  } catch (err) {
+    console.error("Error fetching current week jobs:", err);
     return [];
   }
 });

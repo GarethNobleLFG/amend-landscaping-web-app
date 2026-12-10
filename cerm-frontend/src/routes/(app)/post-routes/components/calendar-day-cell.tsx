@@ -1,6 +1,7 @@
-import { component$, useSignal } from "@builder.io/qwik";
+import { component$, useSignal, $ } from "@builder.io/qwik";
 import type { Job } from "~/hooks/job-handling";
 import type { Team } from "~/hooks/teams-handling";
+import { JobEntryPill } from "~/components/ui/job-entry-pill";
 import { ViewModal } from "./view-modal";
 import { DayJobsPopover } from "./day-jobs-popover";
 
@@ -17,19 +18,6 @@ interface CalendarDayCellProps {
   onEditJob$: (job: Job) => void;
   onCreateJob$: (dateKey: string) => void;
   gridColumnStart?: number;
-}
-
-// Helper converter
-function hexToRgba(hex: string, alpha: number): string {
-  let cleanHex = hex.replace("#", "");
-  if (cleanHex.length === 3) {
-    cleanHex = cleanHex.split("").map((c) => c + c).join("");
-  }
-  const num = parseInt(cleanHex, 16);
-  const r = (num >> 16) & 255;
-  const g = (num >> 8) & 255;
-  const b = num & 255;
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
 export const CalendarDayCell = component$<CalendarDayCellProps>(
@@ -66,6 +54,10 @@ export const CalendarDayCell = component$<CalendarDayCellProps>(
       }
       return Array.from(countsMap.values());
     })();
+
+    const handleJobPillClick$ = $((_event: MouseEvent, clickedJob: Job) => {
+      selectedJobForView.value = clickedJob;
+    });
 
     return (
       <>
@@ -145,65 +137,15 @@ export const CalendarDayCell = component$<CalendarDayCellProps>(
           </div>
 
           <div class="space-y-1 overflow-y-auto max-h-[120px] flex-1">
-            {jobs.map((job) => {
-              const customerName = job.name?.trim() || `Job #${job.id}`;
-              const serviceType = job.services_requested;
-              const hasValidService = typeof serviceType === "string" && serviceType.trim().length > 0;
-
-              const team = job.team_id ? teamsMap.get(job.team_id) : null;
-              const teamColor = team?.team_color || "#000000ff";
-              const bgTint = hexToRgba(teamColor, 0.12);
-              const isCompleted = Boolean(job.end_time);
-              const isDraft = Boolean(job.draft);
-
-              return (
-                <div
-                  key={job.id}
-                  onClick$={(e) => {
-                    e.stopPropagation();
-                    selectedJobForView.value = job;
-                  }}
-                  class={`px-2 py-1 text-xs font-medium leading-tight rounded transition truncate cursor-pointer hover:opacity-90 flex items-center justify-between gap-1 ${
-                    isCompleted
-                      ? "opacity-60 bg-slate-50 border-l-2"
-                      : isDraft
-                        ? "border border-dashed border-amber-400 bg-amber-50/70"
-                        : "border-l-2"
-                  }`}
-                  style={{
-                    backgroundColor: isCompleted ? undefined : isDraft ? undefined : bgTint,
-                    borderLeftColor: isDraft ? undefined : teamColor,
-                  }}
-                  title={`${customerName}${isDraft ? " [Draft]" : ""}${hasValidService ? ` - ${serviceType}` : ""}${isCompleted ? " (Completed)" : ""}`}
-                >
-                  <div class="min-w-0 flex-1">
-                    <span
-                      class={`font-semibold block truncate ${
-                        isCompleted ? "line-through text-gray-400" : isDraft ? "text-amber-900" : ""
-                      }`}
-                      style={isCompleted || isDraft ? undefined : { color: teamColor }}
-                    >
-                      {customerName}
-                    </span>
-                    {hasValidService && (
-                      <span
-                        class={`block text-[10px] truncate ${
-                          isCompleted ? "line-through text-gray-300" : isDraft ? "text-amber-700/80" : "text-gray-500"
-                        }`}
-                      >
-                        {serviceType}
-                      </span>
-                    )}
-                  </div>
-
-                  {isDraft && (
-                    <span class="shrink-0 text-[9px] font-extrabold uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-200/90 text-amber-900">
-                      Draft
-                    </span>
-                  )}
-                </div>
-              );
-            })}
+            {jobs.map((job) => (
+              <JobEntryPill
+                key={job.id}
+                job={job}
+                teamsMap={teamsMap}
+                showService
+                onClick$={handleJobPillClick$}
+              />
+            ))}
           </div>
         </div>
 

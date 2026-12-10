@@ -2,7 +2,6 @@ import { component$, type PropFunction } from "@builder.io/qwik";
 import type { JobProfile } from "../../../../hooks/job-profile-handling";
 import { IconEye, IconPencil, IconTrash, IconHistory } from "../../../../components/ui/icons";
 
-
 interface JobCardProps {
   profile: JobProfile;
   daysSinceLastJob?: number | null;
@@ -15,15 +14,22 @@ interface JobCardProps {
 
 export const JobCard = component$<JobCardProps>(
   ({ profile, daysSinceLastJob, hasNoJobs, onView$, onEdit$, onDelete$, onHistory$ }) => {
-    const showNoJobsBadge = Boolean(hasNoJobs);
+    const isInactive = !profile.active;
+    const showNoJobsBadge = !isInactive && Boolean(hasNoJobs);
     const showDaysBadge =
-      !showNoJobsBadge && typeof daysSinceLastJob === "number" && daysSinceLastJob >= 0;
+      !isInactive && !showNoJobsBadge && typeof daysSinceLastJob === "number" && daysSinceLastJob >= 0;
     const dayLabel = daysSinceLastJob === 1 ? "1 day" : `${daysSinceLastJob} days`;
 
     return (
       <div class="flex items-center justify-between gap-3 p-3.5 bg-white hover:bg-slate-200/80 rounded-xl transition-all group">
         <div class="flex items-center gap-2.5 min-w-0 pr-2">
           <span class="font-semibold text-gray-900 text-sm truncate">{profile.name}</span>
+
+          {isInactive && (
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold tracking-wide bg-slate-200 text-slate-700 whitespace-nowrap flex-shrink-0">
+              INACTIVE
+            </span>
+          )}
 
           {showNoJobsBadge && (
             <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 whitespace-nowrap flex-shrink-0">

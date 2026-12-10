@@ -47,9 +47,11 @@ func main() {
 	userRepo := repository.NewUserRepository(db)
 	emailRepo := httprepo.NewHTTPEmailRepository()
 	teamRepo := repository.NewTeamRepository(db)
+	adminDashboardRepo := repository.NewAdminDashboardRepository(db)
 
 	// --- Services ---
-	jobProfileService := service.NewJobProfileService(jobProfileRepo)
+	emailService := service.NewEmailService(emailRepo)
+	jobProfileService := service.NewJobProfileService(jobProfileRepo, emailService)
 	supabaseService, err := service.NewSupabaseService()
 	if err != nil {
 		log.Printf("Warning: Supabase storage service disabled: %v", err)
@@ -58,8 +60,8 @@ func main() {
 	historyService := service.NewJobProfileHistoryService(jobService)
 	amendApiService := service.NewAmendApiService(amendApiRepo)
 	userService := service.NewUserService(userRepo)
-	emailService := service.NewEmailService(emailRepo)
 	teamService := service.NewTeamService(teamRepo)
+	adminDashboardService := service.NewAdminDashboardService(adminDashboardRepo, teamService)
 
 	// --- Handlers ---
 	jobProfileHandler := handler.NewJobProfileHandler(jobProfileService)
@@ -69,6 +71,7 @@ func main() {
 	emailHandler := handler.NewEmailHandler(emailService)
 	jobHandler := handler.NewJobHandler(jobService)
 	teamHandler := handler.NewTeamHandler(teamService)
+	adminDashboardHandler := handler.NewAdminDashboardHandler(adminDashboardService)
 
 	router.SetupRoutes(
 		app,
@@ -79,6 +82,7 @@ func main() {
 		emailHandler,
 		jobHandler,
 		teamHandler,
+		adminDashboardHandler,
 	)
 
 	log.Fatal(app.Listen(":8080"))

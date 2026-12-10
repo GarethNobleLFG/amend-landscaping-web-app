@@ -210,6 +210,15 @@ func (h *JobHandler) GetByWeekAndTeam(c *fiber.Ctx) error {
 	return c.Status(fiber.StatusOK).JSON(jobs)
 }
 
+func (h *JobHandler) GetCurrentWeekJobs(c *fiber.Ctx) error {
+	jobs, err := h.service.GetCurrentWeekJobs(c.UserContext())
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
+	}
+
+	return c.Status(fiber.StatusOK).JSON(jobs)
+}
+
 // PUT /api/jobs/:id
 func (h *JobHandler) Update(c *fiber.Ctx) error {
 	idParam := c.Params("id")

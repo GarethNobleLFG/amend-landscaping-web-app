@@ -3,7 +3,7 @@ import { useNavigate } from "@builder.io/qwik-city";
 import {
   useApprovedProfiles,
   useCreateJobProfile,
-  useUpdateJobProfile,
+  useUpdateInProfileManagement,
   useDeleteJobProfile,
   useGetJobProfileHistory,
   searchApprovedProfiles,
@@ -23,7 +23,7 @@ import { JobHistoryModal } from "./components/job-history-modal";
 export {
   useApprovedProfiles,
   useCreateJobProfile,
-  useUpdateJobProfile,
+  useUpdateInProfileManagement,
   useDeleteJobProfile,
   useGetJobProfileHistory,
   useAmendServices,
@@ -42,7 +42,7 @@ export default component$(() => {
   const profilesSignal = useApprovedProfiles();
   const servicesSignal = useAmendServices();
   const createAction = useCreateJobProfile();
-  const updateAction = useUpdateJobProfile();
+  const updateProfileManagementAction = useUpdateInProfileManagement();
   const deleteAction = useDeleteJobProfile();
   const getHistoryAction = useGetJobProfileHistory();
   const notify = useNotification();
@@ -200,7 +200,22 @@ export default component$(() => {
 
   const handleEditSubmit = $(async () => {
     if (!editFormData.value.id) return { status: 400, success: false };
-    const res = await updateAction.submit(editFormData.value as any);
+    const res = await updateProfileManagementAction.submit({
+      id: editFormData.value.id,
+      name: editFormData.value.name ?? "",
+      phone_number: editFormData.value.phone_number ?? "",
+      email: editFormData.value.email ?? "",
+      address: editFormData.value.address ?? "",
+      city: editFormData.value.city ?? "",
+      state: editFormData.value.state ?? "",
+      zip: editFormData.value.zip ?? "",
+      schedule: editFormData.value.schedule ?? null,
+      job_payout: editFormData.value.job_payout ?? null,
+      services_requested: editFormData.value.services_requested,
+      admin_notes: editFormData.value.admin_notes ?? null,
+      is_commercial: Boolean(editFormData.value.is_commercial),
+      active: editFormData.value.active ?? true,
+    });
     return res;
   });
 
