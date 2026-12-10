@@ -1,6 +1,10 @@
-import { component$, type Signal, type PropFunction, $, useVisibleTask$, useSignal } from "@builder.io/qwik";
+import { component$, type Signal, type PropFunction, $, useSignal } from "@builder.io/qwik";
 import type { JobProfile } from "../../../../hooks/job-profile-handling";
 import { useNotification } from "~/components/ui/notification-toast";
+import { IconX } from "../../../../components/ui/icons";
+import { parseServices } from "~/utils/service-utils";
+import { ServicesChecklist } from "~/components/ui/services-checklist";
+import { AutoResizeTextarea } from "~/components/ui/auto-resize-textarea";
 
 export interface ServiceItem {
   id: number;
@@ -28,27 +32,40 @@ export const ApproveModal = component$<ApproveModalProps>(({
   const step = useSignal<"edit" | "message">("edit");
   const localCustomMessage = useSignal(customMessage?.value || "");
 
-  const autoResizeTextarea = $((el: HTMLTextAreaElement) => {
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
-  });
+  const serviceKeys = availableServices.map((s) => s.name);
 
-  useVisibleTask$(({ track }) => {
-    track(() => formData.value);
-    track(() => step.value);
-    const textareas = document.querySelectorAll<HTMLTextAreaElement>("textarea.auto-expand");
-    textareas.forEach((ta) => {
-      ta.style.height = "auto";
-      ta.style.height = `${ta.scrollHeight}px`;
-    });
-  });
+  const initialServices = (() => {
+    const parsed = parseServices(formData.value.services_requested);
+    const next: Record<string, boolean> = {};
+    for (const key of serviceKeys) {
+      next[key] = Boolean(parsed[key]);
+    }
+    for (const [key, val] of Object.entries(parsed)) {
+      if (!(key in next)) {
+        next[key] = Boolean(val);
+      }
+    }
+    return next;
+  })();
+
+  const selectedServices = useSignal<Record<string, boolean>>(initialServices);
+  const adminNotesInput = useSignal(formData.value.admin_notes || "");
 
   const notify = useNotification();
+
+  const syncFormFields = $(() => {
+    formData.value = {
+      ...formData.value,
+      services_requested: selectedServices.value,
+      admin_notes: adminNotesInput.value || null,
+    };
+  });
 
   const handleSave$ = $(async () => {
     if (isSubmitting.value) return;
     isSubmitting.value = true;
+
+    await syncFormFields();
 
     if (customMessage) {
       customMessage.value = localCustomMessage.value;
@@ -74,202 +91,173 @@ export const ApproveModal = component$<ApproveModalProps>(({
     }
   });
 
-  const rawServices = formData.value.services_requested;
-  const currentServices: Record<string, boolean> =
-    typeof rawServices === "string"
-      ? (() => { try { return JSON.parse(rawServices); } catch { return {}; } })()
-      : (rawServices as Record<string, boolean>) || {};
-
   return (
     <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-      <div class="bg-white rounded-3xl max-w-2xl w-full p-8 shadow-2xl border border-slate-100 relative max-h-[90vh] overflow-y-auto">
+      <div class="bg-white rounded-3xl max-w-xl w-full p-8 shadow-2xl border border-slate-100 relative max-h-[90vh] overflow-y-auto">
         {step.value === "edit" ? (
           <>
             {/* Header */}
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-100">
+            <div class="flex items-center justify-between gap-3 mb-6">
               <div>
-                <span class="text-xs font-bold uppercase tracking-wider text-gray-400">
-                  Approve Intake Request
-                </span>
-                <h3 class="text-2xl font-extrabold text-gray-900 mt-0.5">
+                <h3 class="text-2xl font-extrabold text-gray-900">Approve Intake Request</h3>
+                <p class="text-xs font-medium text-gray-400 mt-0.5">
                   {formData.value.name || "Unnamed Request"}
-                </h3>
+                </p>
               </div>
-            </div>
 
-            {/* Editable Name & Address details section */}
-            <div class="mb-6">
-              <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">
-                Customer & Property Details
-              </h4>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200/60">
-                <div class="sm:col-span-2">
-                  <label class="block text-xs font-semibold text-gray-500 mb-1">Job Profile Name</label>
-                  <input
-                    type="text"
-                    value={formData.value.name || ""}
-                    placeholder="Full Name"
-                    onInput$={(e) => (formData.value = { ...formData.value, name: (e.target as HTMLInputElement).value })}
-                    class="w-full px-3 py-2 bg-white rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 font-semibold text-gray-900"
-                  />
-                </div>
-                <div class="sm:col-span-2">
-                  <label class="block text-xs font-semibold text-gray-500 mb-1">Street Address</label>
-                  <input
-                    type="text"
-                    value={formData.value.address || ""}
-                    placeholder="N/A"
-                    onInput$={(e) => (formData.value = { ...formData.value, address: (e.target as HTMLInputElement).value })}
-                    class="w-full px-3 py-2 bg-white rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-                  />
-                </div>
-                <div class="grid grid-cols-3 gap-2 sm:col-span-2">
-                  <div>
-                    <label class="block text-xs font-semibold text-gray-500 mb-1">City</label>
-                    <input
-                      type="text"
-                      value={formData.value.city || ""}
-                      placeholder="N/A"
-                      onInput$={(e) => (formData.value = { ...formData.value, city: (e.target as HTMLInputElement).value })}
-                      class="w-full px-3 py-2 bg-white rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-                    />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-semibold text-gray-500 mb-1">State</label>
-                    <input
-                      type="text"
-                      value={formData.value.state || ""}
-                      placeholder="N/A"
-                      onInput$={(e) => (formData.value = { ...formData.value, state: (e.target as HTMLInputElement).value })}
-                      class="w-full px-3 py-2 bg-white rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-                    />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-semibold text-gray-500 mb-1">Zip</label>
-                    <input
-                      type="text"
-                      value={formData.value.zip || ""}
-                      placeholder="N/A"
-                      onInput$={(e) => (formData.value = { ...formData.value, zip: (e.target as HTMLInputElement).value })}
-                      class="w-full px-3 py-2 bg-white rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-                    />
-                  </div>
-                  {/* Schedule Frequency & Job Payout */}
-                  <div>
-                    <label class="block text-xs font-semibold text-gray-500 mb-1">
-                      Schedule Frequency (Optional)
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.value.schedule || ""}
-                      placeholder="e.g. Bi-Weekly, Monthly"
-                      onInput$={(e) => (formData.value = { ...formData.value, schedule: (e.target as HTMLInputElement).value })}
-                      class="w-full px-3 py-2 bg-white rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-                    />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-semibold text-gray-500 mb-1">
-                      Job Payout ($) (Optional)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={formData.value.job_payout != null ? formData.value.job_payout : ""}
-                      placeholder="0.00"
-                      onInput$={(e) => {
-                        const val = (e.target as HTMLInputElement).value;
-                        formData.value = {
-                          ...formData.value,
-                          job_payout: val === "" ? undefined : parseFloat(val),
-                        };
-                      }}
-                      class="w-full px-3 py-2 bg-white rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Requested Services Checkbox Section */}
-            <div class="mb-6">
-              <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">
-                Services Requested
-              </h4>
-              <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/60">
-                {availableServices.length > 0 ? (
-                  <div class="grid grid-cols-1 gap-3">
-                    {availableServices.map((service) => {
-                      const isChecked = Boolean(currentServices[service.name]);
-                      return (
-                        <label
-                          key={service.id}
-                          class="flex items-center gap-3 p-2.5 bg-white rounded-xl border border-gray-200 cursor-pointer hover:border-green-500 transition-all text-sm font-medium text-gray-900 select-none"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            onChange$={(e) => {
-                              const checked = (e.target as HTMLInputElement).checked;
-
-                              const raw = formData.value.services_requested;
-                              const currentMap: Record<string, boolean> =
-                                typeof raw === "string"
-                                  ? (() => { try { return JSON.parse(raw); } catch { return {}; } })()
-                                  : { ...((raw as Record<string, boolean>) || {}) };
-
-                              currentMap[service.name] = checked;
-
-                              formData.value = {
-                                ...formData.value,
-                                services_requested: { ...currentMap },
-                              };
-                            }}
-                            class="w-4 h-4 text-green-600 rounded border-gray-300 focus:ring-green-500"
-                          />
-                          <span class="truncate">{service.name}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <span class="text-sm text-gray-500 italic">No services available</span>
-                )}
-              </div>
-            </div>
-
-            {/* Scratch Notes on Profile (admin_notes) */}
-            <div class="flex flex-col gap-4 mb-8">
-              <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/60">
-                <label class="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
-                  Scratch Notes on Profile
-                </label>
-                <textarea
-                  value={formData.value.admin_notes || ""}
-                  placeholder="Add internal notes..."
-                  onInput$={(e) => {
-                    const target = e.target as HTMLTextAreaElement;
-                    formData.value = { ...formData.value, admin_notes: target.value };
-                    autoResizeTextarea(target);
-                  }}
-                  class="auto-expand w-full px-3 py-2 bg-white rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 resize-none overflow-hidden min-h-[80px]"
-                />
-              </div>
-            </div>
-
-            {/* Step 1 Footer Actions */}
-            <div class="flex justify-end items-center gap-2">
               <button
                 type="button"
                 onClick$={onClose$}
-                class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-gray-700 text-sm font-semibold rounded-xl transition-all"
+                disabled={isSubmitting.value}
+                class="p-2 rounded-xl text-gray-400 hover:text-gray-600 hover:bg-slate-100 transition-all disabled:opacity-50 cursor-pointer"
+              >
+                <IconX class="w-5 h-5" />
+              </button>
+            </div>
+
+            <div class="space-y-5 mb-6">
+              {/* Name */}
+              <div>
+                <label class="block text-xs font-semibold text-gray-500 mb-1">Job Profile Name *</label>
+                <input
+                  type="text"
+                  value={formData.value.name || ""}
+                  placeholder="Full Name"
+                  onInput$={(e) =>
+                    (formData.value = { ...formData.value, name: (e.target as HTMLInputElement).value })
+                  }
+                  class="w-full px-3.5 py-2.5 bg-slate-50 rounded-xl border border-gray-200 text-sm font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500"
+                />
+              </div>
+
+              {/* Street Address */}
+              <div>
+                <label class="block text-xs font-semibold text-gray-500 mb-1">Street Address *</label>
+                <input
+                  type="text"
+                  value={formData.value.address || ""}
+                  placeholder="Street address"
+                  onInput$={(e) =>
+                    (formData.value = { ...formData.value, address: (e.target as HTMLInputElement).value })
+                  }
+                  class="w-full px-3.5 py-2.5 bg-slate-50 rounded-xl border border-gray-200 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500"
+                />
+              </div>
+
+              {/* City, State, Zip */}
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-gray-500 mb-1">City *</label>
+                  <input
+                    type="text"
+                    value={formData.value.city || ""}
+                    placeholder="City"
+                    onInput$={(e) =>
+                      (formData.value = { ...formData.value, city: (e.target as HTMLInputElement).value })
+                    }
+                    class="w-full px-3.5 py-2.5 bg-slate-50 rounded-xl border border-gray-200 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500"
+                  />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-gray-500 mb-1">State *</label>
+                  <input
+                    type="text"
+                    value={formData.value.state || ""}
+                    placeholder="State"
+                    onInput$={(e) =>
+                      (formData.value = { ...formData.value, state: (e.target as HTMLInputElement).value })
+                    }
+                    class="w-full px-3.5 py-2.5 bg-slate-50 rounded-xl border border-gray-200 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500"
+                  />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-gray-500 mb-1">Zip *</label>
+                  <input
+                    type="text"
+                    value={formData.value.zip || ""}
+                    placeholder="Zip"
+                    onInput$={(e) =>
+                      (formData.value = { ...formData.value, zip: (e.target as HTMLInputElement).value })
+                    }
+                    class="w-full px-3.5 py-2.5 bg-slate-50 rounded-xl border border-gray-200 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500"
+                  />
+                </div>
+              </div>
+
+              {/* Schedule Frequency & Job Payout */}
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-gray-500 mb-1">
+                    Schedule Frequency (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.value.schedule || ""}
+                    placeholder="e.g. Bi-Weekly, Monthly"
+                    onInput$={(e) =>
+                      (formData.value = { ...formData.value, schedule: (e.target as HTMLInputElement).value })
+                    }
+                    class="w-full px-3.5 py-2.5 bg-slate-50 rounded-xl border border-gray-200 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500"
+                  />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-gray-500 mb-1">
+                    Job Payout ($) (Optional)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={formData.value.job_payout != null ? formData.value.job_payout : ""}
+                    placeholder="0.00"
+                    onInput$={(e) => {
+                      const val = (e.target as HTMLInputElement).value;
+                      formData.value = {
+                        ...formData.value,
+                        job_payout: val === "" ? undefined : parseFloat(val),
+                      };
+                    }}
+                    class="w-full px-3.5 py-2.5 bg-slate-50 rounded-xl border border-gray-200 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500"
+                  />
+                </div>
+              </div>
+
+              {/* Requested Services Checklist */}
+              <ServicesChecklist
+                services={selectedServices}
+                availableServiceKeys={serviceKeys}
+                label="Services Requested"
+                titleClass="block text-xs font-semibold text-gray-500 mb-1"
+              />
+
+              {/* Scratch Notes on Profile */}
+              <AutoResizeTextarea
+                id="approve-admin-notes"
+                label="Scratch Notes on Profile (Optional)"
+                signal={adminNotesInput}
+                rows={3}
+                minHeight={88}
+                placeholder="Add internal notes..."
+              />
+            </div>
+
+            {/* Step 1 Footer Actions */}
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick$={onClose$}
+                class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-gray-700 text-sm font-semibold rounded-xl transition-all cursor-pointer"
               >
                 Cancel
               </button>
 
               <button
                 type="button"
-                onClick$={() => (step.value = "message")}
-                class="min-w-[130px] h-[42px] px-5 py-2.5 bg-green-600 hover:bg-green-700 active:scale-[0.98] text-white text-sm font-semibold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2"
+                onClick$={async () => {
+                  await syncFormFields();
+                  step.value = "message";
+                }}
+                class="h-[42px] px-5 py-2.5 bg-green-600 hover:bg-green-700 active:scale-[0.98] text-white text-sm font-semibold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
                 <span>Next: Custom Email Message</span>
               </button>
@@ -277,43 +265,55 @@ export const ApproveModal = component$<ApproveModalProps>(({
           </>
         ) : (
           /* Step 2: Custom Message View */
-          <div class="space-y-6">
-            <div>
-              <span class="text-xs font-bold uppercase tracking-wider text-green-600">
-                Step 2 of 2
-              </span>
-              <h3 class="text-2xl font-extrabold text-gray-900 mt-0.5">
-                Add Approval Message
-              </h3>
-              <p class="text-sm text-gray-600 mt-1">
-                Include an optional custom message to send along with the approval email to{" "}
-                <span class="font-semibold text-gray-800">{formData.value.email || "the customer"}</span>.
-              </p>
+          <>
+            <div class="flex items-center justify-between gap-3 mb-6">
+              <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-green-600">
+                  Step 2 of 2
+                </span>
+                <h3 class="text-2xl font-extrabold text-gray-900 mt-0.5">
+                  Add Approval Message
+                </h3>
+                <p class="text-sm text-gray-500 mt-1">
+                  Optional message for{" "}
+                  <span class="font-semibold text-gray-800">
+                    {formData.value.email || "the customer"}
+                  </span>
+                  .
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick$={onClose$}
+                disabled={isSubmitting.value}
+                class="p-2 rounded-xl text-gray-400 hover:text-gray-600 hover:bg-slate-100 transition-all disabled:opacity-50 cursor-pointer"
+              >
+                <IconX class="w-5 h-5" />
+              </button>
             </div>
 
-            <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/60">
-              <label class="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
-                Custom Message (Optional)
-              </label>
-              <textarea
-                value={localCustomMessage.value}
-                onInput$={(e) => {
-                  const val = (e.target as HTMLTextAreaElement).value;
-                  localCustomMessage.value = val;
-                  if (customMessage) customMessage.value = val;
-                }}
+            <div class="space-y-5 mb-6">
+              <AutoResizeTextarea
+                id="approve-custom-message"
+                label="Custom Message (Optional)"
+                signal={localCustomMessage}
+                rows={4}
+                minHeight={112}
                 placeholder="e.g. We are excited to work on your lawn next week! Please make sure gates are unlocked."
-                class="w-full h-36 p-3 bg-white rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 resize-y"
               />
             </div>
 
             {/* Step 2 Footer Actions */}
-            <div class="flex justify-end items-center gap-3 pt-2">
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
               {!isSubmitting.value && !isSuccess.value && (
                 <button
                   type="button"
-                  onClick$={() => (step.value = "edit")}
-                  class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-gray-700 text-sm font-semibold rounded-xl transition-all"
+                  onClick$={() => {
+                    if (customMessage) customMessage.value = localCustomMessage.value;
+                    step.value = "edit";
+                  }}
+                  class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-gray-700 text-sm font-semibold rounded-xl transition-all cursor-pointer"
                 >
                   Back
                 </button>
@@ -323,12 +323,12 @@ export const ApproveModal = component$<ApproveModalProps>(({
                 type="button"
                 onClick$={handleSave$}
                 disabled={isSubmitting.value}
-                class="min-w-[130px] h-[42px] px-5 py-2.5 bg-green-600 hover:bg-green-700 active:scale-[0.98] text-white text-sm font-semibold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                class="min-w-[130px] h-[42px] px-5 py-2.5 bg-green-600 hover:bg-green-700 active:scale-[0.98] text-white text-sm font-semibold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
               >
                 <span>{isSubmitting.value ? "Sending..." : "Send Approval & Email"}</span>
               </button>
             </div>
-          </div>
+          </>
         )}
       </div>
     </div>
