@@ -1,4 +1,4 @@
-import { routeLoader$, type RequestEventLoader } from "@builder.io/qwik-city";
+import { routeLoader$ } from "@builder.io/qwik-city";
 
 const API_BASE = import.meta.env.PUBLIC_CERM_API_URL ?? "http://cerm-api:8080";
 
@@ -31,21 +31,8 @@ const EMPTY_SUMMARY: WeeklyJobStatusSummary = {
   remaining_by_team: [],
 };
 
-function requireAuthToken(ev: RequestEventLoader): string {
-  const token = ev.cookie.get("cerm_token")?.value;
-  if (!token) {
-    throw ev.redirect(302, "/");
-  }
-  return token;
-}
-
-function buildTeamQuery(url: URL): string {
-  const teamId = url.searchParams.get("team_id")?.trim();
-  return teamId ? `?team_id=${encodeURIComponent(teamId)}` : "";
-}
-
-function normalizeTeamCount(item: unknown): TeamJobCount {
-  const row = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
+function normalizeTeamCount(raw: unknown): TeamJobCount {
+  const row = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   return {
     team_id: typeof row.team_id === "number" ? row.team_id : null,
     team_name: typeof row.team_name === "string" && row.team_name ? row.team_name : "Unassigned",
@@ -54,8 +41,8 @@ function normalizeTeamCount(item: unknown): TeamJobCount {
   };
 }
 
-function normalizeTeamHours(item: unknown): TeamHoursWorked {
-  const row = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
+function normalizeTeamHours(raw: unknown): TeamHoursWorked {
+  const row = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   return {
     team_id: typeof row.team_id === "number" ? row.team_id : null,
     team_name: typeof row.team_name === "string" && row.team_name ? row.team_name : "Unassigned",
@@ -65,70 +52,140 @@ function normalizeTeamHours(item: unknown): TeamHoursWorked {
   };
 }
 
-async function fetchDashboardJson<T>(
-  path: string,
-  token: string,
-  url: URL,
-  fallback: T
-): Promise<T> {
-  try {
-    const res = await fetch(`${API_BASE}${path}${buildTeamQuery(url)}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-
-    if (res.status === 404) {
-      return fallback;
-    }
-
-    if (!res.ok) {
-      throw new Error(`Request to ${path} failed with status ${res.status}`);
-    }
-
-    const json = await res.json();
-    return (json?.data ?? json) as T;
-  } catch (err) {
-    console.error(`Error fetching ${path}:`, err);
-    return fallback;
-  }
-}
-
 export const useAdminDashboardSummary = routeLoader$<WeeklyJobStatusSummary>(
-  async (ev) => {
-    const token = requireAuthToken(ev);
-    const raw = await fetchDashboardJson<Record<string, unknown> | null>(
-      "/api/jobs/admin/dashboard/summary",
-      token,
-      ev.url,
-      null
-    );
+  async ({ cookie, redirect }) => {
+    const token = cookie.get("cerm_token");
 
-    if (!raw) {
+    if (!token) {
+      throw redirect(302, "/");
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/api/jobs/admin/dashboard/summary`, {
+        headers: { Authorization: `Bearer ${token.value}` },
+      });
+
+      if (res.status === 404) {
+        return EMPTY_SUMMARY;
+      }
+
+      if (!res.ok) throw new Error("Failed to fetch admin dashboard summary");
+
+      const json = await res.json();
+      const raw = (json.data ?? json) as Record<string, unknown> | null;
+      if (!raw || typeof raw !== "object") {
+        return EMPTY_SUMMARY;
+      }
+
+      return {
+        completed_total: Number(raw.completed_total ?? 0),
+        remaining_total: Number(raw.remaining_total ?? 0),
+        completed_by_team: Array.isArray(raw.completed_by_team)
+          ? raw.completed_by_team.map(normalizeTeamCount)
+          : [],
+        remaining_by_team: Array.isArray(raw.remaining_by_team)
+          ? raw.remaining_by_team.map(normalizeTeamCount)
+          : [],
+      };
+    } catch (err) {
+      console.error("Error fetching admin dashboard summary:", err);
       return EMPTY_SUMMARY;
     }
-
-    return {
-      completed_total: Number(raw.completed_total ?? 0),
-      remaining_total: Number(raw.remaining_total ?? 0),
-      completed_by_team: Array.isArray(raw.completed_by_team)
-        ? raw.completed_by_team.map(normalizeTeamCount)
-        : [],
-      remaining_by_team: Array.isArray(raw.remaining_by_team)
-        ? raw.remaining_by_team.map(normalizeTeamCount)
-        : [],
-    };
   }
 );
 
 export const useAdminDashboardHours = routeLoader$<TeamHoursWorked[]>(
-  async (ev) => {
-    const token = requireAuthToken(ev);
-    const raw = await fetchDashboardJson<unknown>(
-      "/api/jobs/admin/dashboard/hours",
-      token,
-      ev.url,
-      []
-    );
+  async ({ cookie, redirect }) => {
+    const token = cookie.get("cerm_token");
 
-    return Array.isArray(raw) ? raw.map(normalizeTeamHours) : [];
+    if (!token) {
+      throw redirect(302, "/");
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/api/jobs/admin/dashboard/hours`, {
+        headers: { Authorization: `Bearer ${token.value}` },
+      });
+
+      if (res.status === 404) {
+        return [];
+      }
+
+      if (!res.ok) throw new Error("Failed to fetch admin dashboard hours");
+
+      const json = await res.json();
+      const rows = json.data ?? json;
+      return Array.isArray(rows) ? rows.map(normalizeTeamHours) : [];
+    } catch (err) {
+      console.error("Error fetching admin dashboard hours:", err);
+      return [];
+    }
+  }
+);
+
+export const useAdminDashboardApprovedActiveProfilesCount = routeLoader$<number>(
+  async ({ cookie, redirect }) => {
+    const token = cookie.get("cerm_token");
+
+    if (!token) {
+      throw redirect(302, "/");
+    }
+
+    try {
+      const res = await fetch(
+        `${API_BASE}/api/jobs/admin/dashboard/approved-active-profiles-count`,
+        {
+          headers: { Authorization: `Bearer ${token.value}` },
+        }
+      );
+
+      if (res.status === 404) {
+        return 0;
+      }
+
+      if (!res.ok) throw new Error("Failed to fetch approved active profiles count");
+
+      const json = await res.json();
+      const raw = json.data ?? json;
+      const count =
+        raw && typeof raw === "object" && "count" in raw
+          ? Number((raw as { count?: unknown }).count ?? 0)
+          : Number(raw ?? 0);
+
+      return Number.isFinite(count) ? count : 0;
+    } catch (err) {
+      console.error("Error fetching approved active profiles count:", err);
+      return 0;
+    }
+  }
+);
+
+export const useAdminDashboardWeeklyPayouts = routeLoader$<number>(
+  async ({ cookie, redirect }) => {
+    const token = cookie.get("cerm_token");
+
+    if (!token) {
+      throw redirect(302, "/");
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/api/jobs/admin/dashboard/payouts`, {
+        headers: { Authorization: `Bearer ${token.value}` },
+      });
+
+      if (res.status === 404) {
+        return 0;
+      }
+
+      if (!res.ok) throw new Error("Failed to fetch weekly payouts");
+
+      const json = await res.json();
+      const raw = json.data ?? json;
+      const total = Number(raw ?? 0);
+      return Number.isFinite(total) ? total : 0;
+    } catch (err) {
+      console.error("Error fetching weekly payouts:", err);
+      return 0;
+    }
   }
 );

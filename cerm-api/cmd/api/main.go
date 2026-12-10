@@ -61,7 +61,7 @@ func main() {
 	amendApiService := service.NewAmendApiService(amendApiRepo)
 	userService := service.NewUserService(userRepo)
 	teamService := service.NewTeamService(teamRepo)
-	adminDashboardService := service.NewAdminDashboardService(adminDashboardRepo, teamService)
+	adminDashboardService := service.NewAdminDashboardService(adminDashboardRepo, teamService, jobProfileService, jobService)
 
 	// --- Handlers ---
 	jobProfileHandler := handler.NewJobProfileHandler(jobProfileService)

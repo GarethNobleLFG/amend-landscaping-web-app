@@ -21,6 +21,7 @@ type JobProfileRepository interface {
 		limit int,
 		offset int,
 	) ([]JobProfileWithLastJob, int, error)
+	CountApprovedAndActive(ctx context.Context) (int, error)
 	GetUnapproved(ctx context.Context) ([]model.JobProfile, error)
 	SearchApprovedByNameWithLatestJob(
 		ctx context.Context,
@@ -302,6 +303,22 @@ func (r *postgresJobProfileRepo) GetAllApprovedWithLatestJob(
 	}
 
 	return results, totalCount, nil
+}
+
+func (r *postgresJobProfileRepo) CountApprovedAndActive(ctx context.Context) (int, error) {
+	query := `
+		SELECT COUNT(*)
+		FROM job_profiles
+		WHERE approved = true
+		  AND active = true`
+
+	var count int
+	err := r.db.QueryRowContext(ctx, query).Scan(&count)
+	if err != nil {
+		return 0, fmt.Errorf("failed to count approved and active job profiles: %w", err)
+	}
+
+	return count, nil
 }
 
 func (r *postgresJobProfileRepo) GetUnapproved(ctx context.Context) ([]model.JobProfile, error) {

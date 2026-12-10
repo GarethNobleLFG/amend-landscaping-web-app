@@ -5,6 +5,8 @@ import { useTeams } from "~/hooks/teams-handling";
 import {
   useAdminDashboardSummary,
   useAdminDashboardHours,
+  useAdminDashboardApprovedActiveProfilesCount,
+  useAdminDashboardWeeklyPayouts,
 } from "~/hooks/admin-dashboard-handling";
 import AdminDashboard from "./components/admin-dashboard";
 import UserDashboard from "./components/user-dashboard";
@@ -14,6 +16,8 @@ export {
   useTeams,
   useAdminDashboardSummary,
   useAdminDashboardHours,
+  useAdminDashboardApprovedActiveProfilesCount,
+  useAdminDashboardWeeklyPayouts,
 };
 
 export default component$(() => {

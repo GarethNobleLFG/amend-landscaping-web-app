@@ -5,6 +5,8 @@ import { useTeams, type Team } from "~/hooks/teams-handling";
 import {
   useAdminDashboardSummary,
   useAdminDashboardHours,
+  useAdminDashboardApprovedActiveProfilesCount,
+  useAdminDashboardWeeklyPayouts,
   type TeamJobCount,
 } from "~/hooks/admin-dashboard-handling";
 import { getESTDate, getMonday, formatDateISO } from "~/utils/date-utils";
@@ -12,6 +14,7 @@ import { AdminWeeklyHeader } from "./components/admin-weekly-header";
 import { WeeklyDayCell } from "./components/weekly-day-cell";
 import { TeamHoursHistogram, type TeamHoursItem } from "./components/team-hours-histogram";
 import { AdminDashboardCard, type TeamBreakdownItem } from "./components/admin-dashboard-card";
+import { DashboardCard } from "../dashboard-card";
 
 function toBreakdownItem(row: TeamJobCount): TeamBreakdownItem {
   return {
@@ -30,6 +33,8 @@ export default component$(() => {
   const teamsLoader = useTeams();
   const summaryLoader = useAdminDashboardSummary();
   const hoursLoader = useAdminDashboardHours();
+  const approvedActiveProfilesCountLoader = useAdminDashboardApprovedActiveProfilesCount();
+  const weeklyPayoutsLoader = useAdminDashboardWeeklyPayouts();
 
   const selectedTeamId = useComputed$<number | null>(() => {
     const param = loc.url.searchParams.get("team_id");
@@ -150,6 +155,10 @@ export default component$(() => {
             );
           })}
         </div>
+
+        <p class="text-xs text-slate-500 italic">
+          Click on completed jobs to view completion details
+        </p>
       </div>
 
       {/* Completed and Remaining Admin Cards with Per-Team Breakdown Tables */}
@@ -172,6 +181,21 @@ export default component$(() => {
 
       {/* Histogram of Hours Worked per Team */}
       <TeamHoursHistogram items={teamHoursData.value} />
+
+      {/* Approved Active Profiles & Weekly Payouts */}
+      <div class="grid grid-cols-2 gap-3 sm:gap-4 items-stretch">
+        <DashboardCard
+          title="Estimated Weekly Payout"
+          value={weeklyPayoutsLoader.value}
+          format="currency"
+          color="#059669"
+        />
+        <DashboardCard
+          title="Total Active Clients to Date"
+          value={approvedActiveProfilesCountLoader.value}
+          format="integer"
+        />
+      </div>
     </div>
   );
 });

@@ -20,6 +20,7 @@ type JobRepository interface {
 	GetByMonthAndYear(ctx context.Context, month int, year int) ([]JobWithProfile, error)
 	GetByWeekAndTeam(ctx context.Context, teamID int64, startDate time.Time, endDate time.Time) ([]JobWithProfile, error)
 	GetNamesByDateRange(ctx context.Context, startDate time.Time, endDate time.Time) ([]WeeklyJobItem, error)
+	GetWeeklyNonDraftPayoutSum(ctx context.Context, startDate time.Time, endDate time.Time) (float64, error)
 	Update(ctx context.Context, job *model.Job) error
 	UpdateSchedule(ctx context.Context, id int64, scheduledDay time.Time, notes *string, servicesRequested json.RawMessage) error
 	SetStartTime(ctx context.Context, id int64, startTime time.Time) error
@@ -340,6 +341,28 @@ func (r *jobRepo) GetNamesByDateRange(ctx context.Context, startDate time.Time, 
 	}
 
 	return jobs, nil
+}
+
+// GetWeeklyNonDraftPayoutSum returns the total job_payout sum for non-draft jobs within [startDate, endDate]
+func (r *jobRepo) GetWeeklyNonDraftPayoutSum(
+	ctx context.Context,
+	startDate time.Time,
+	endDate time.Time,
+) (float64, error) {
+	query := `
+		SELECT COALESCE(SUM(job_payout), 0)::float8
+		FROM jobs
+		WHERE scheduled_day >= $1
+		  AND scheduled_day <= $2
+		  AND draft = FALSE
+	`
+
+	var total float64
+	if err := r.db.QueryRowContext(ctx, query, startDate, endDate).Scan(&total); err != nil {
+		return 0, fmt.Errorf("failed to sum weekly non-draft job payouts: %w", err)
+	}
+
+	return total, nil
 }
 
 // Update modifies an existing job record by ID

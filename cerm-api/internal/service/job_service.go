@@ -40,6 +40,7 @@ type JobService interface {
 	GetByMonthAndYear(ctx context.Context, month int, year int) ([]repository.JobWithProfile, error)
 	GetByWeekAndTeam(ctx context.Context, teamID int64, startDate time.Time, endDate time.Time) ([]repository.JobWithProfile, error)
 	GetCurrentWeekJobs(ctx context.Context) ([]repository.WeeklyJobItem, error)
+	GetCurrentWeekNonDraftPayoutSum(ctx context.Context) (float64, error)
 	UpdateJob(ctx context.Context, id int64, teamID *int64, name *string, email *string, phoneNumber *string, address *string, jobPayout *float64, scheduledDay time.Time, startTime *time.Time, endTime *time.Time, notes *string, customerSubmittedNotes *string, completedNotes *string, servicesRequested json.RawMessage, draft bool) error
 	UpdateSchedule(ctx context.Context, id int64, scheduledDay time.Time, notes *string, servicesRequested json.RawMessage) error
 	SetStartTime(ctx context.Context, id int64, startTime time.Time) error
@@ -244,17 +245,7 @@ func (s *jobService) GetByWeekAndTeam(ctx context.Context, teamID int64, startDa
 }
 
 func (s *jobService) GetCurrentWeekJobs(ctx context.Context) ([]repository.WeeklyJobItem, error) {
-	est := time.FixedZone("EST", -5*3600)
-	nowEST := time.Now().In(est)
-
-	// Days since Monday (Monday = 0, Tuesday = 1, ..., Sunday = 6)
-	daysSinceMonday := (int(nowEST.Weekday()) + 6) % 7
-
-	monday := nowEST.AddDate(0, 0, -daysSinceMonday)
-	sunday := monday.AddDate(0, 0, 6)
-
-	normalizedStart := time.Date(monday.Year(), monday.Month(), monday.Day(), 0, 0, 0, 0, est)
-	normalizedEnd := time.Date(sunday.Year(), sunday.Month(), sunday.Day(), 23, 59, 59, 999999999, est)
+	normalizedStart, normalizedEnd := utils.CurrentESTWeekRange(time.Now())
 
 	jobs, err := s.jobRepo.GetNamesByDateRange(ctx, normalizedStart, normalizedEnd)
 	if err != nil {
@@ -262,6 +253,17 @@ func (s *jobService) GetCurrentWeekJobs(ctx context.Context) ([]repository.Weekl
 	}
 
 	return jobs, nil
+}
+
+func (s *jobService) GetCurrentWeekNonDraftPayoutSum(ctx context.Context) (float64, error) {
+	normalizedStart, normalizedEnd := utils.CurrentESTWeekRange(time.Now())
+
+	total, err := s.jobRepo.GetWeeklyNonDraftPayoutSum(ctx, normalizedStart, normalizedEnd)
+	if err != nil {
+		return 0, fmt.Errorf("service failed to get current week non-draft job payout sum in EST: %w", err)
+	}
+
+	return total, nil
 }
 
 // UpdateJob updates an existing job record

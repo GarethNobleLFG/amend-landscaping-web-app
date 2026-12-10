@@ -39,3 +39,29 @@ func (h *AdminDashboardHandler) GetWeeklyTeamHours(c *fiber.Ctx) error {
 		"data": hours,
 	})
 }
+
+func (h *AdminDashboardHandler) GetApprovedActiveProfilesCount(c *fiber.Ctx) error {
+	count, err := h.service.GetApprovedActiveProfilesCount(c.UserContext())
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": "failed to load approved and active profiles count",
+		})
+	}
+
+	return c.Status(fiber.StatusOK).JSON(fiber.Map{
+		"data": count,
+	})
+}
+
+func (h *AdminDashboardHandler) GetCurrentWeekNonDraftPayoutSum(c *fiber.Ctx) error {
+	total, err := h.service.GetCurrentWeekNonDraftPayoutSum(c.UserContext())
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": "failed to load current week non-draft job payout sum",
+		})
+	}
+
+	return c.Status(fiber.StatusOK).JSON(fiber.Map{
+		"data": total,
+	})
+}
