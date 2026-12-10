@@ -64,6 +64,15 @@ export interface CompleteTeamJobResult {
   completion_images: string[];
 }
 
+export interface WeeklyJob {
+  id: number;
+  name: string;
+  team_id: number | null;
+  scheduled_day: string;
+  start_time?: string | null;
+  end_time?: string | null;
+}
+
 export const useJobs = routeLoader$<Job[]>(async ({ cookie, redirect }) => {
   const token = cookie.get("cerm_token");
 
@@ -156,6 +165,32 @@ export const useJobsByWeekAndTeam = routeLoader$<Job[]>(async ({ cookie, redirec
   }
 });
 
+export const useCurrentWeekJobs = routeLoader$<WeeklyJob[]>(async ({ cookie, redirect }) => {
+  const token = cookie.get("cerm_token");
+
+  if (!token) {
+    throw redirect(302, "/");
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}/api/jobs/admin/week`, {
+      headers: { Authorization: `Bearer ${token.value}` },
+    });
+
+    if (res.status === 404) {
+      return [];
+    }
+
+    if (!res.ok) throw new Error("Failed to fetch current week jobs");
+
+    const json = await res.json();
+    const jobs = json.data ?? json;
+    return Array.isArray(jobs) ? jobs : [];
+  } catch (err) {
+    console.error("Error fetching current week jobs:", err);
+    return [];
+  }
+});
 export const useJobById = routeLoader$<Job | null>(async ({ cookie, redirect, params }) => {
   const token = cookie.get("cerm_token");
 

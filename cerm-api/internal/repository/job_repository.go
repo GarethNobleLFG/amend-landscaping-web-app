@@ -19,6 +19,7 @@ type JobRepository interface {
 	GetAll(ctx context.Context) ([]JobWithProfile, error)
 	GetByMonthAndYear(ctx context.Context, month int, year int) ([]JobWithProfile, error)
 	GetByWeekAndTeam(ctx context.Context, teamID int64, startDate time.Time, endDate time.Time) ([]JobWithProfile, error)
+	GetNamesByDateRange(ctx context.Context, startDate time.Time, endDate time.Time) ([]WeeklyJobItem, error)
 	Update(ctx context.Context, job *model.Job) error
 	UpdateSchedule(ctx context.Context, id int64, scheduledDay time.Time, notes *string, servicesRequested json.RawMessage) error
 	SetStartTime(ctx context.Context, id int64, startTime time.Time) error
@@ -48,6 +49,15 @@ type JobWithProfile struct {
 	CompletionImages       []string        `json:"completion_images"`
 	ServicesRequested      json.RawMessage `json:"services_requested"`
 	Draft                  bool            `json:"draft"`
+}
+
+type WeeklyJobItem struct {
+	ID           int64      `json:"id" db:"id"`
+	TeamID       *int64     `json:"team_id" db:"team_id"`
+	Name         string     `json:"name" db:"name"`
+	ScheduledDay time.Time  `json:"scheduled_day" db:"scheduled_day"`
+	StartTime    *time.Time `json:"start_time,omitempty" db:"start_time"`
+	EndTime      *time.Time `json:"end_time,omitempty" db:"end_time"`
 }
 
 func NewJobRepository(db *sql.DB) JobRepository {
@@ -273,6 +283,45 @@ func (r *jobRepo) GetByWeekAndTeam(ctx context.Context, teamID int64, startDate 
 
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("error iterating job rows: %w", err)
+	}
+
+	return jobs, nil
+}
+
+func (r *jobRepo) GetNamesByDateRange(ctx context.Context, startDate time.Time, endDate time.Time) ([]WeeklyJobItem, error) {
+	query := `
+		SELECT id, team_id, name, scheduled_day, start_time, end_time
+		FROM jobs
+		WHERE scheduled_day >= $1
+		  AND scheduled_day <= $2
+		  AND draft = FALSE
+		ORDER BY scheduled_day ASC, id ASC
+	`
+
+	rows, err := r.db.QueryContext(ctx, query, startDate, endDate)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query job names by date range: %w", err)
+	}
+	defer rows.Close()
+
+	var jobs []WeeklyJobItem
+	for rows.Next() {
+		var item WeeklyJobItem
+		if err := rows.Scan(
+			&item.ID,
+			&item.TeamID,
+			&item.Name,
+			&item.ScheduledDay,
+			&item.StartTime,
+			&item.EndTime,
+		); err != nil {
+			return nil, fmt.Errorf("failed to scan weekly job item: %w", err)
+		}
+		jobs = append(jobs, item)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating weekly job items: %w", err)
 	}
 
 	return jobs, nil

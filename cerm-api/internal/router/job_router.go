@@ -12,6 +12,7 @@ func RegisterJobRoutes(app *fiber.App, jobHandler *handler.JobHandler) {
 	jobs.Post("/", jobHandler.Create)
 	jobs.Get("/", jobHandler.GetAll)
 	jobs.Get("/month", jobHandler.GetByMonthAndYear)
+	jobs.Get("/week", jobHandler.GetCurrentWeekJobs)
 	jobs.Get("/:id", jobHandler.GetByID)
 	jobs.Put("/:id/edit-scheduled-job", jobHandler.UpdateSchedule)
 	jobs.Post("/:id/un-draft", jobHandler.UnSetDraft)

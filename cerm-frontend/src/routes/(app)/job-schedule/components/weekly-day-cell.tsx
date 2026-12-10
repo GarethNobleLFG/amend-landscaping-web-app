@@ -15,7 +15,7 @@ export const WeeklyDayCell = component$(({ dayDate, isToday, isSelected, jobs, o
   const dayNum = dayDate.getDate();
 
   const totalJobs = jobs.length;
-  const completedJobs = jobs.filter((j) => Boolean(j.completed)).length;
+  const completedJobs = jobs.filter((j) => Boolean(j.end_time)).length;
   const remainingJobs = totalJobs - completedJobs;
 
   return (
