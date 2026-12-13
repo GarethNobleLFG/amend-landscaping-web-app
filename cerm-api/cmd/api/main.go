@@ -50,7 +50,8 @@ func main() {
 	adminDashboardRepo := repository.NewAdminDashboardRepository(db)
 
 	// --- Services ---
-	emailService := service.NewEmailService(emailRepo)
+	userService := service.NewUserService(userRepo)
+	emailService := service.NewEmailService(emailRepo, userService)
 	jobProfileService := service.NewJobProfileService(jobProfileRepo, emailService)
 	supabaseService, err := service.NewSupabaseService()
 	if err != nil {
@@ -59,7 +60,6 @@ func main() {
 	jobService := service.NewJobService(jobRepo, jobProfileService, supabaseService)
 	historyService := service.NewJobProfileHistoryService(jobService)
 	amendApiService := service.NewAmendApiService(amendApiRepo)
-	userService := service.NewUserService(userRepo)
 	teamService := service.NewTeamService(teamRepo)
 	adminDashboardService := service.NewAdminDashboardService(adminDashboardRepo, teamService, jobProfileService, jobService)
 	userDashboardService := service.NewUserDashboardService(jobService)

@@ -14,7 +14,15 @@ type ApprovalEmailRequest struct {
 	CustomMessage string            `json:"custom_message"`
 }
 
-func SendApprovalEmailHandler(c *fiber.Ctx) error {
+type ApprovalEmailHandler struct {
+	service *service.ApprovalEmailService
+}
+
+func NewApprovalEmailHandler(svc *service.ApprovalEmailService) *ApprovalEmailHandler {
+	return &ApprovalEmailHandler{service: svc}
+}
+
+func (h *ApprovalEmailHandler) SendApprovalEmail(c *fiber.Ctx) error {
 	var req ApprovalEmailRequest
 
 	if err := c.BodyParser(&req); err != nil {
@@ -30,10 +38,7 @@ func SendApprovalEmailHandler(c *fiber.Ctx) error {
 		})
 	}
 
-	approvalService := service.NewApprovalEmailService()
-
-	err := approvalService.SendApprovalEmail(req.Profile, req.CustomMessage)
-	if err != nil {
+	if err := h.service.SendApprovalEmail(req.Profile, req.CustomMessage); err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"error": err.Error(),
 		})

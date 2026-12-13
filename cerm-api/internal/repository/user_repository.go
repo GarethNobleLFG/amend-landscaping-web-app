@@ -5,6 +5,8 @@ import (
 	"database/sql"
 
 	"cerm-api/internal/model"
+
+	"github.com/lib/pq"
 )
 
 type UserRepository interface {
@@ -13,6 +15,7 @@ type UserRepository interface {
 	FindByEmail(ctx context.Context, email string) (*model.User, error)
 	FindByID(ctx context.Context, id string) (*model.User, error)
 	FindAll(ctx context.Context) ([]*model.User, error)
+	GetEmailsByRoles(ctx context.Context, roles ...string) ([]string, error)
 }
 
 type userRepository struct {
@@ -154,4 +157,39 @@ func (r *userRepository) FindAll(ctx context.Context) ([]*model.User, error) {
 	}
 
 	return users, nil
+}
+
+func (r *userRepository) GetEmailsByRoles(ctx context.Context, roles ...string) ([]string, error) {
+	if len(roles) == 0 {
+		roles = []string{"TEAM LEAD", "EMPLOYEE"}
+	}
+
+	query := `
+		SELECT email
+		FROM users
+		WHERE role = ANY($1)
+		  AND email IS NOT NULL
+		  AND email <> ''
+	`
+
+	rows, err := r.db.QueryContext(ctx, query, pq.Array(roles))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var emails []string
+	for rows.Next() {
+		var email string
+		if err := rows.Scan(&email); err != nil {
+			return nil, err
+		}
+		emails = append(emails, email)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return emails, nil
 }

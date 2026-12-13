@@ -12,10 +12,18 @@ import (
 
 type AdminNotificationRequest struct {
 	Appointment model.Appointment `json:"appointment"`
-	AdminEmail  string            `json:"admin_email,omitempty"` // Optional override
+	AdminEmail  string            `json:"admin_email,omitempty"`
 }
 
-func SendAdminNotificationEmailHandler(c *fiber.Ctx) error {
+type AdminNotificationEmailHandler struct {
+	service *service.AdminNotificationEmailService
+}
+
+func NewAdminNotificationEmailHandler(svc *service.AdminNotificationEmailService) *AdminNotificationEmailHandler {
+	return &AdminNotificationEmailHandler{service: svc}
+}
+
+func (h *AdminNotificationEmailHandler) SendAdminNotificationEmail(c *fiber.Ctx) error {
 	var req AdminNotificationRequest
 
 	if err := c.BodyParser(&req); err != nil {
@@ -24,28 +32,23 @@ func SendAdminNotificationEmailHandler(c *fiber.Ctx) error {
 		})
 	}
 
-	// Basic validation
-	if req.Appointment.Email == "" || req.Appointment.Name == "" {
+	if strings.TrimSpace(req.Appointment.Email) == "" || strings.TrimSpace(req.Appointment.Name) == "" {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 			"error": "Missing required appointment fields (name and email are required)",
 		})
 	}
 
-	// Determine admin email destination
-	adminEmail := req.AdminEmail
-	if strings.TrimSpace(adminEmail) == "" {
-		adminEmail = os.Getenv("ADMIN_EMAIL")
+	adminEmail := strings.TrimSpace(req.AdminEmail)
+	if adminEmail == "" {
+		adminEmail = strings.TrimSpace(os.Getenv("ADMIN_EMAIL"))
 	}
-	if strings.TrimSpace(adminEmail) == "" {
+	if adminEmail == "" {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"error": "Admin email not configured (ADMIN_EMAIL environment variable is missing)",
 		})
 	}
 
-	adminService := service.NewAdminNotificationEmailService()
-
-	err := adminService.SendAdminNotificationEmail(req.Appointment, adminEmail)
-	if err != nil {
+	if err := h.service.SendAdminNotificationEmail(req.Appointment, adminEmail); err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"error": err.Error(),
 		})

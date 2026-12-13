@@ -1,6 +1,8 @@
 package handler
 
 import (
+	"strings"
+
 	"email-service-api/internal/model"
 	"email-service-api/internal/service"
 
@@ -11,7 +13,15 @@ type ConfirmationEmailRequest struct {
 	Appointment model.Appointment `json:"appointment"`
 }
 
-func SendConfirmationEmailHandler(c *fiber.Ctx) error {
+type ConfirmationEmailHandler struct {
+	service *service.ConfirmationEmailService
+}
+
+func NewConfirmationEmailHandler(svc *service.ConfirmationEmailService) *ConfirmationEmailHandler {
+	return &ConfirmationEmailHandler{service: svc}
+}
+
+func (h *ConfirmationEmailHandler) SendConfirmationEmail(c *fiber.Ctx) error {
 	var req ConfirmationEmailRequest
 
 	if err := c.BodyParser(&req); err != nil {
@@ -20,17 +30,13 @@ func SendConfirmationEmailHandler(c *fiber.Ctx) error {
 		})
 	}
 
-	// Basic validation
-	if req.Appointment.Email == "" || req.Appointment.Name == "" {
+	if strings.TrimSpace(req.Appointment.Email) == "" || strings.TrimSpace(req.Appointment.Name) == "" {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 			"error": "Missing required appointment fields (name and email are required)",
 		})
 	}
 
-	confirmationService := service.NewConfirmationEmailService()
-
-	err := confirmationService.SendConfirmationEmail(req.Appointment)
-	if err != nil {
+	if err := h.service.SendConfirmationEmail(req.Appointment); err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"error": err.Error(),
 		})
