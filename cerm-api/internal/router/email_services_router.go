@@ -7,8 +7,6 @@ import (
 )
 
 func RegisterEmailRoutes(app *fiber.App, emailHandler *handler.EmailHandler) {
-	// Register job approval and denial email endpoints
-	api := app.Group("/api")
-	api.Post("/jobs/approve", emailHandler.SendApprovalHandler)
-	api.Post("/jobs/deny", emailHandler.SendDenialHandler)
+	api := app.Group("/api/emails")
+	api.Get("/schedule/weekly-schedule-notification", emailHandler.SendWeeklyScheduleNotification)
 }

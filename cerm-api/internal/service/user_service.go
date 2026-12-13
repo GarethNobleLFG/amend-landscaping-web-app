@@ -3,9 +3,11 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"time"
 
+	"cerm-api/internal/enums"
 	"cerm-api/internal/model"
 	"cerm-api/internal/repository"
 
@@ -23,6 +25,7 @@ type UserService interface {
 	SignIn(ctx context.Context, email, password string) (*AuthResponse, error)
 	GetByID(ctx context.Context, userID string) (*model.User, error)
 	GetAll(ctx context.Context) ([]*model.User, error)
+	GetEmailsByRoles(ctx context.Context, roles ...enums.Role) ([]string, error)
 	Update(ctx context.Context, id string, name, email, role string, teamID *int) (*model.User, error)
 }
 
@@ -49,7 +52,7 @@ func (s *userService) SignUp(ctx context.Context, name, email, password, creatio
 		Name:     name,
 		Email:    email,
 		Password: string(hashed),
-		Role:     "EMPLOYEE",
+		Role:     string(enums.RoleEmployee),
 		TeamID:   nil,
 	}
 
@@ -97,6 +100,20 @@ func (s *userService) GetAll(ctx context.Context) ([]*model.User, error) {
 		return nil, err
 	}
 	return users, nil
+}
+
+func (s *userService) GetEmailsByRoles(ctx context.Context, roles ...enums.Role) ([]string, error) {
+	roleStrings := make([]string, len(roles))
+	for i, r := range roles {
+		roleStrings[i] = string(r)
+	}
+
+	emails, err := s.repo.GetEmailsByRoles(ctx, roleStrings...)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get user emails by roles: %w", err)
+	}
+
+	return emails, nil
 }
 
 func (s *userService) Update(ctx context.Context, id string, name, email, role string, teamID *int) (*model.User, error) {

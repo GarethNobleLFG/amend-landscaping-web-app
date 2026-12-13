@@ -14,7 +14,15 @@ type DenialEmailRequest struct {
 	CustomMessage string            `json:"custom_message"`
 }
 
-func SendDenialEmailHandler(c *fiber.Ctx) error {
+type DenialEmailHandler struct {
+	service *service.DenialEmailService
+}
+
+func NewDenialEmailHandler(svc *service.DenialEmailService) *DenialEmailHandler {
+	return &DenialEmailHandler{service: svc}
+}
+
+func (h *DenialEmailHandler) SendDenialEmail(c *fiber.Ctx) error {
 	var req DenialEmailRequest
 
 	if err := c.BodyParser(&req); err != nil {
@@ -30,9 +38,7 @@ func SendDenialEmailHandler(c *fiber.Ctx) error {
 		})
 	}
 
-	denialService := service.NewDenialEmailService()
-
-	if err := denialService.SendDenialEmail(req.Profile, req.CustomMessage); err != nil {
+	if err := h.service.SendDenialEmail(req.Profile, req.CustomMessage); err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"error": err.Error(),
 		})

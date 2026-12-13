@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "@builder.io/qwik-city";
 import { useJobsByWeekAndTeam, useSetStartTime, type Job } from "~/hooks/job-handling";
 import { useMyTeam } from "~/hooks/teams-handling";
 import { useAuthUser } from "~/hooks/user-auth";
+import { Placeholder } from "~/components/ui/placeholder";
 import { getESTDate, getMonday, parseLocalDate, formatDateISO } from "~/utils/date-utils";
 import { WeeklyHeader } from "./components/weekly-header";
 import { WeeklyDayCell } from "./components/weekly-day-cell";
@@ -13,10 +14,23 @@ export { useJobsByWeekAndTeam };
 export { useSetStartTime };
 
 export default component$(() => {
+  const authUserSignal = useAuthUser();
+  const teamId = authUserSignal.value?.team_id;
+  const hasAssignedTeam =
+    typeof teamId === "number" && Number.isFinite(teamId) && teamId > 0;
+
+  if (!hasAssignedTeam) {
+    return (
+      <Placeholder
+        header="Awaiting Team Assignment"
+        subHeader="You need to be assigned a team before accessing your schedule."
+      />
+    );
+  }
+
   const loc = useLocation();
   const nav = useNavigate();
 
-  const authUserSignal = useAuthUser();
   const isTeamLead = authUserSignal.value?.role === "TEAM LEAD";
 
   const myTeamSignal = useMyTeam();

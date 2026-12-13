@@ -6,7 +6,14 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
-func SetupRoutes(app *fiber.App) {
+func SetupRoutes(
+	app *fiber.App,
+	approvalHandler *handler.ApprovalEmailHandler,
+	confirmationHandler *handler.ConfirmationEmailHandler,
+	denialHandler *handler.DenialEmailHandler,
+	adminNotificationHandler *handler.AdminNotificationEmailHandler,
+	scheduleNotificationHandler *handler.ScheduleNotificationEmailHandler,
+) {
 	app.Get("/health", func(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusOK).JSON(fiber.Map{
 			"status":  "ok",
@@ -16,8 +23,9 @@ func SetupRoutes(app *fiber.App) {
 
 	// Email routes group
 	emailGroup := app.Group("/api/emails")
-	emailGroup.Post("/approve", handler.SendApprovalEmailHandler)
-	emailGroup.Post("/confirm", handler.SendConfirmationEmailHandler)
-	emailGroup.Post("/deny", handler.SendDenialEmailHandler)
-	emailGroup.Post("/admin/notify", handler.SendAdminNotificationEmailHandler)
+	emailGroup.Post("/approve", approvalHandler.SendApprovalEmail)
+	emailGroup.Post("/confirm", confirmationHandler.SendConfirmationEmail)
+	emailGroup.Post("/deny", denialHandler.SendDenialEmail)
+	emailGroup.Post("/admin/notify", adminNotificationHandler.SendAdminNotificationEmail)
+	emailGroup.Post("/weekly-schedule-notification", scheduleNotificationHandler.SendWeeklyScheduleNotificationEmails)
 }

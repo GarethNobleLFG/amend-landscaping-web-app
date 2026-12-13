@@ -1,16 +1,39 @@
 package main
 
 import (
-	"email-service-api/internal/config"
-	"email-service-api/internal/middleware"
-	"email-service-api/internal/router"
 	"log"
+
+	"email-service-api/internal/config"
+	"email-service-api/internal/handler"
+	"email-service-api/internal/middleware"
+	httprepo "email-service-api/internal/repository/http"
+	"email-service-api/internal/router"
+	"email-service-api/internal/service"
 
 	"github.com/gofiber/fiber/v2"
 )
 
 func main() {
 	cfg := config.LoadConfig()
+
+	// Repository & Base Email Services
+	smtpEmailRepo := httprepo.NewSMTPEmailRepository()
+
+	// Services
+	sendEmailSvc := service.NewSendEmailService(smtpEmailRepo)
+	batchEmailSvc := service.NewBatchEmailService(sendEmailSvc, 4)
+	approvalSvc := service.NewApprovalEmailService(sendEmailSvc)
+	confirmationSvc := service.NewConfirmationEmailService(sendEmailSvc)
+	denialSvc := service.NewDenialEmailService(sendEmailSvc)
+	adminNotificationSvc := service.NewAdminNotificationEmailService(sendEmailSvc)
+	scheduleNotificationSvc := service.NewScheduleNotificationEmailService(batchEmailSvc)
+
+	// Handlers
+	approvalHandler := handler.NewApprovalEmailHandler(approvalSvc)
+	confirmationHandler := handler.NewConfirmationEmailHandler(confirmationSvc)
+	denialHandler := handler.NewDenialEmailHandler(denialSvc)
+	adminNotificationHandler := handler.NewAdminNotificationEmailHandler(adminNotificationSvc)
+	scheduleNotificationHandler := handler.NewScheduleNotificationEmailHandler(scheduleNotificationSvc)
 
 	app := fiber.New(fiber.Config{
 		AppName:      "email-service-api",
@@ -21,7 +44,14 @@ func main() {
 	app.Use(middleware.RequestLogger())
 
 	// Register Routes
-	router.SetupRoutes(app)
+	router.SetupRoutes(
+		app,
+		approvalHandler,
+		confirmationHandler,
+		denialHandler,
+		adminNotificationHandler,
+		scheduleNotificationHandler,
+	)
 
 	// Start Server
 	log.Printf("Starting server on port %s...", cfg.Port)

@@ -22,60 +22,14 @@ func NewEmailHandler(emailService service.EmailService) *EmailHandler {
 	}
 }
 
-// SendApprovalHandler handles POST requests to trigger an approval email via the microservice
-func (h *EmailHandler) SendApprovalHandler(c *fiber.Ctx) error {
-	var req EmailActionRequest
-
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Cannot parse JSON request body",
-		})
-	}
-
-	// Basic validation
-	if req.JobProfile.Email == "" || req.JobProfile.Name == "" {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Missing required job profile fields (name and email are required)",
-		})
-	}
-
-	err := h.emailService.SendApproval(req.JobProfile, req.CustomMessage)
-	if err != nil {
+func (h *EmailHandler) SendWeeklyScheduleNotification(c *fiber.Ctx) error {
+	if err := h.emailService.SendWeeklyScheduleNotification(c.UserContext()); err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"error": err.Error(),
 		})
 	}
 
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"message": "Approval email sent successfully!",
-	})
-}
-
-// SendDenialHandler handles POST requests to trigger a denial email via the microservice
-func (h *EmailHandler) SendDenialHandler(c *fiber.Ctx) error {
-	var req EmailActionRequest
-
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Cannot parse JSON request body",
-		})
-	}
-
-	// Basic validation
-	if req.JobProfile.Email == "" || req.JobProfile.Name == "" {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Missing required job profile fields (name and email are required)",
-		})
-	}
-
-	err := h.emailService.SendDenial(req.JobProfile, req.CustomMessage)
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": err.Error(),
-		})
-	}
-
-	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"message": "Denial email sent successfully!",
+		"message": "weekly schedule notification emails processed",
 	})
 }
