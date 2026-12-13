@@ -13,7 +13,8 @@ func RegisterAuthRoutes(app *fiber.App, userHandler *handler.UserHandler) {
 	auth.Post("/signin", userHandler.SignIn)
 	auth.Get("/me", middleware.AuthMiddleware(), middleware.RequireRole("ADMIN", "TEAM LEAD", "EMPLOYEE"), userHandler.Me)
 
-	users := app.Group("/api/users", middleware.AuthMiddleware())
-	users.Get("/", middleware.RequireRole("ADMIN"), userHandler.GetAll)
-	users.Put("/:id", middleware.RequireRole("ADMIN", "TEAM LEAD", "EMPLOYEE"), userHandler.Update)
+	users := app.Group("/api/users", middleware.AuthMiddleware(), middleware.RequireRole("ADMIN", "TEAM LEAD", "EMPLOYEE"))
+	users.Get("/", userHandler.GetAll)
+	users.Put("/:id", userHandler.Update)
+	users.Get("/team-members", userHandler.GetTeamMembers)
 }

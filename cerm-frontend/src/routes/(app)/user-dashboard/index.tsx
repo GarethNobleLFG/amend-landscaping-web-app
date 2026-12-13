@@ -1,13 +1,17 @@
 import { component$ } from "@builder.io/qwik";
-import { useAuthUser } from "~/hooks/user-auth";
+import { useAuthUser, useTeamMembers } from "~/hooks/user-auth";
+import { useMyTeam } from "~/hooks/teams-handling";
 import {
   useUserDashboardWeeklyCounts,
   useUserDashboardWeeklyHours,
 } from "~/hooks/user-dashboard-handling";
 import { DashboardCard } from "~/components/ui/dashboard-card";
 import { Placeholder } from "~/components/ui/placeholder";
+import { TeamMembersCard } from "./components/team-members-card";
 
 export {
+  useMyTeam,
+  useTeamMembers,
   useUserDashboardWeeklyCounts,
   useUserDashboardWeeklyHours,
 };
@@ -27,8 +31,10 @@ export default component$(() => {
     );
   }
 
+  const teamSignal = useMyTeam();
   const weeklyCountsLoader = useUserDashboardWeeklyCounts();
   const weeklyHoursLoader = useUserDashboardWeeklyHours();
+  const teamMembersLoader = useTeamMembers();
 
   return (
     <div class="space-y-6">
@@ -57,6 +63,11 @@ export default component$(() => {
           />
         </div>
       </div>
+
+      <TeamMembersCard
+        members={teamMembersLoader.value}
+        teamName={teamSignal.value?.name}
+      />
     </div>
   );
 });

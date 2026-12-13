@@ -96,6 +96,26 @@ func (h *UserHandler) GetAll(c *fiber.Ctx) error {
 	return c.Status(fiber.StatusOK).JSON(users)
 }
 
+// GET /api/users/team-members (Fetches names and roles of teammates excluding the current user)
+func (h *UserHandler) GetTeamMembers(c *fiber.Ctx) error {
+	userID, ok := c.Locals("userID").(string)
+	if !ok || userID == "" {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "unauthorized"})
+	}
+
+	teamIDPtr, ok := c.Locals("teamID").(*int64)
+	if !ok || teamIDPtr == nil || *teamIDPtr == 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "team ID not found in token"})
+	}
+
+	members, err := h.service.GetNamesAndRolesByTeamExcludingUser(c.UserContext(), int(*teamIDPtr), userID)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
+	}
+
+	return c.Status(fiber.StatusOK).JSON(members)
+}
+
 // PUT /api/users/:id (Updates user details & team assignment)
 func (h *UserHandler) Update(c *fiber.Ctx) error {
 	id := c.Params("id")

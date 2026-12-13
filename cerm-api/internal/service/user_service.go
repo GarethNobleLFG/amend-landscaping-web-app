@@ -26,6 +26,7 @@ type UserService interface {
 	GetByID(ctx context.Context, userID string) (*model.User, error)
 	GetAll(ctx context.Context) ([]*model.User, error)
 	GetEmailsByRoles(ctx context.Context, roles ...enums.Role) ([]string, error)
+	GetNamesAndRolesByTeamExcludingUser(ctx context.Context, teamID int, excludeUserID string) ([]repository.UserNameRole, error)
 	Update(ctx context.Context, id string, name, email, role string, teamID *int) (*model.User, error)
 }
 
@@ -114,6 +115,15 @@ func (s *userService) GetEmailsByRoles(ctx context.Context, roles ...enums.Role)
 	}
 
 	return emails, nil
+}
+
+func (s *userService) GetNamesAndRolesByTeamExcludingUser(ctx context.Context, teamID int, excludeUserID string) ([]repository.UserNameRole, error) {
+	members, err := s.repo.GetNamesAndRolesByTeamExcludingUser(ctx, teamID, excludeUserID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get user names and roles for team %d: %w", teamID, err)
+	}
+
+	return members, nil
 }
 
 func (s *userService) Update(ctx context.Context, id string, name, email, role string, teamID *int) (*model.User, error) {

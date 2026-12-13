@@ -12,6 +12,11 @@ export interface AuthUser {
   updated_at: string;
 }
 
+export interface TeamMember {
+  name: string;
+  role: string;
+}
+
 export const useSignUp = globalAction$(
   async (data, { fail, cookie }) => {
     try {
@@ -37,7 +42,7 @@ export const useSignUp = globalAction$(
         httpOnly: true,
         secure: import.meta.env.PROD,
         sameSite: "strict",
-        maxAge: 60 * 60 * 24, 
+        maxAge: 60 * 60 * 24,
       });
 
       return { success: true, user: json.user };
@@ -94,7 +99,7 @@ export const useAuthUser = routeLoader$(async ({ cookie, redirect }) => {
   const token = cookie.get("cerm_token");
 
   if (!token) {
-    throw redirect(302, "/"); 
+    throw redirect(302, "/");
   }
 
   try {
@@ -130,6 +135,32 @@ export const useUsers = routeLoader$(async ({ cookie, redirect }) => {
     return users;
   } catch {
     throw redirect(302, "/");
+  }
+});
+
+export const useTeamMembers = routeLoader$(async ({ cookie, status }) => {
+  const token = cookie.get("cerm_token");
+
+  if (!token) {
+    status(401);
+    return [] as TeamMember[];
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}/api/users/team-members`, {
+      headers: { Authorization: `Bearer ${token.value}` },
+    });
+
+    if (!res.ok) {
+      status(res.status);
+      return [] as TeamMember[];
+    }
+
+    const members: TeamMember[] = await res.json();
+    return members;
+  } catch {
+    status(500);
+    return [] as TeamMember[];
   }
 });
 
