@@ -16,7 +16,7 @@ import (
 func main() {
 	cfg := config.LoadConfig()
 
-	// Repository & Base Email Services
+	// Repositories
 	smtpEmailRepo := httprepo.NewSMTPEmailRepository()
 
 	// Services
