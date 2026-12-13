@@ -4,25 +4,13 @@ import {
   useUserDashboardWeeklyCounts,
   useUserDashboardWeeklyHours,
 } from "~/hooks/user-dashboard-handling";
-import { DashboardCard } from "../../../components/ui/dashboard-card";
+import { DashboardCard } from "~/components/ui/dashboard-card";
+import { Placeholder } from "~/components/ui/placeholder";
 
 export {
   useUserDashboardWeeklyCounts,
   useUserDashboardWeeklyHours,
 };
-
-const AwaitingTeamAssignment = component$(() => {
-  return (
-    <div class="p-6 sm:p-8 bg-white rounded-2xl text-center space-y-2">
-      <h2 class="text-lg font-extrabold text-slate-900">
-        Awaiting Team Assignment
-      </h2>
-      <p class="text-sm text-slate-600">
-        You need to be assigned a team before accessing your dashboard.
-      </p>
-    </div>
-  );
-});
 
 export default component$(() => {
   const userData = useAuthUser();
@@ -31,7 +19,12 @@ export default component$(() => {
     typeof teamId === "number" && Number.isFinite(teamId) && teamId > 0;
 
   if (!hasAssignedTeam) {
-    return <AwaitingTeamAssignment />;
+    return (
+      <Placeholder
+        header="Awaiting Team Assignment"
+        subHeader="You need to be assigned a team before accessing your dashboard."
+      />
+    );
   }
 
   const weeklyCountsLoader = useUserDashboardWeeklyCounts();
