@@ -6,9 +6,12 @@ import (
 	"log"
 	"os"
 	"time"
+
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/golang-migrate/migrate/v4/database/postgres"
 	_ "github.com/golang-migrate/migrate/v4/source/file"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
 	_ "github.com/lib/pq"
 )
 
@@ -18,14 +21,18 @@ func ConnectDB() (*sql.DB, error) {
 		return nil, fmt.Errorf("DATABASE_URL environment variable is missing")
 	}
 
-	db, err := sql.Open("postgres", connStr)
+	config, err := pgx.ParseConfig(connStr)
 	if err != nil {
-		return nil, fmt.Errorf("error opening database: %w", err)
+		return nil, fmt.Errorf("error parsing DATABASE_URL: %w", err)
 	}
+
+	config.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
+
+	db := stdlib.OpenDB(*config)
 
 	appEnv := os.Getenv("APP_ENV")
 	if appEnv == "production" {
-		db.SetMaxOpenConns(25)
+		db.SetMaxOpenConns(10)
 		db.SetMaxIdleConns(5)
 		db.SetConnMaxLifetime(5 * time.Minute)
 		db.SetConnMaxIdleTime(15 * time.Minute)
