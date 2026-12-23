@@ -1,0 +1,50 @@
+name: deploy-prod-cerm-frontend
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'cerm-frontend/**'
+      - '.github/workflows/deploy-prod-cerm-frontend.yml'
+
+env:
+  PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+  REGION: us-east1
+  REPO_NAME: amend-landscaping-repo
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker
+        run: gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev
+
+      - name: Build and Push CERM Frontend
+        run: |
+          API_URL=$(gcloud run services describe cerm-api-prod --region ${{ env.REGION }} --format 'value(status.url)')
+          IMAGE_NAME=${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/cerm-frontend:prod-${{ github.sha }}
+
+          docker build -t $IMAGE_NAME \
+            --build-arg PUBLIC_CERM_API_URL=$API_URL \
+            -f cerm-frontend/Dockerfile.prod ./cerm-frontend
+          docker push $IMAGE_NAME
+          echo "CERM_FE_IMAGE=$IMAGE_NAME" >> $GITHUB_ENV
+
+      - name: Deploy CERM Frontend to Cloud Run
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: cerm-frontend-prod
+          image: ${{ env.CERM_FE_IMAGE }}
+          region: ${{ env.REGION }}
+          flags: --allow-unauthenticated
