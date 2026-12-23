@@ -6,8 +6,10 @@ import type { RepeatInterval } from "~/hooks/job-handling";
 import { IconX } from "../../../../components/ui/icons";
 import { useNotification } from "~/components/ui/notification-toast";
 import { parseServices } from "~/utils/service-utils";
+import { shouldWarnTeamEmail } from "~/utils/date-utils";
 import { ServicesChecklist } from "~/components/ui/services-checklist";
 import { AutoResizeTextarea } from "~/components/ui/auto-resize-textarea";
+import { EmailConfirmModal } from "./email-confirm-modal";
 
 interface CreateModalProps {
   selectedDateStr: string; // Format: YYYY-MM-DD
@@ -56,6 +58,7 @@ export const CreateModal = component$(({
   const isTeamDropdownOpen = useSignal(false);
   const profileBoxRef = useSignal<HTMLElement>();
 
+  const isConfirmEmailOpen = useSignal(false);
   const isSubmitting = useSignal(false);
   const errorMessage = useSignal("");
   const notify = useNotification();
@@ -148,7 +151,7 @@ export const CreateModal = component$(({
 
   const isRepeating = repeatInterval.value === "weekly" || repeatInterval.value === "monthly" || repeatInterval.value === "biweekly";
 
-  const handleSubmit = $(async () => {
+  const submitJob = $(async () => {
     if (isSubmitting.value) return;
     if (!selectedProfile.value || !scheduledDayInput.value) {
       errorMessage.value = "Customer profile and scheduled day are required.";
@@ -193,6 +196,7 @@ export const CreateModal = component$(({
           ? `Scheduling ${parsedOccurrences} jobs...`
           : "Scheduling job..."
     );
+    isConfirmEmailOpen.value = false;
     onClose$();
 
     try {
@@ -231,6 +235,26 @@ export const CreateModal = component$(({
     } finally {
       isSubmitting.value = false;
     }
+  });
+
+  const handleSubmit = $(async () => {
+    if (isSubmitting.value) return;
+    if (!selectedProfile.value || !scheduledDayInput.value) {
+      errorMessage.value = "Customer profile and scheduled day are required.";
+      return;
+    }
+
+    if (
+      shouldWarnTeamEmail({
+        draft: isDraft.value,
+        scheduledDay: scheduledDayInput.value,
+      })
+    ) {
+      isConfirmEmailOpen.value = true;
+      return;
+    }
+
+    await submitJob();
   });
 
   return (
@@ -507,6 +531,18 @@ export const CreateModal = component$(({
           </button>
         </div>
       </div>
+
+      <EmailConfirmModal
+        open={isConfirmEmailOpen.value}
+        title="Schedule Job"
+        message="This action will notify the corresponding team by email. Confirm?"
+        confirmLabel={isRepeating ? "Schedule Jobs" : "Schedule Job"}
+        loading={isSubmitting.value}
+        onCancel$={$(() => {
+          isConfirmEmailOpen.value = false;
+        })}
+        onConfirm$={submitJob}
+      />
     </div>
   );
 });

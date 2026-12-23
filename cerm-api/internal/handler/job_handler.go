@@ -64,6 +64,12 @@ type setEndTimeRequest struct {
 	CompletedNotes *string `json:"completed_notes" form:"completed_notes"`
 }
 
+type updateCompletionDetailsRequest struct {
+	StartTime      *string `json:"start_time" form:"start_time"`           // Expected format: RFC3339 (empty/null clears)
+	EndTime        *string `json:"end_time" form:"end_time"`               // Expected format: RFC3339 (empty/null clears)
+	CompletedNotes *string `json:"completed_notes" form:"completed_notes"` // Empty/null clears
+}
+
 // POST /api/jobs
 func (h *JobHandler) Create(c *fiber.Ctx) error {
 	var req createJobRequest
@@ -219,31 +225,22 @@ func (h *JobHandler) GetCurrentWeekJobs(c *fiber.Ctx) error {
 	return c.Status(fiber.StatusOK).JSON(jobs)
 }
 
-// PUT /api/jobs/:id
-func (h *JobHandler) Update(c *fiber.Ctx) error {
+// PUT /api/jobs/:id/completion
+func (h *JobHandler) UpdateCompletionDetails(c *fiber.Ctx) error {
 	idParam := c.Params("id")
 	id, err := strconv.ParseInt(idParam, 10, 64)
 	if err != nil || id <= 0 {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid job ID"})
 	}
 
-	var req updateJobRequest
+	var req updateCompletionDetailsRequest
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid request body"})
 	}
 
-	if req.ScheduledDay == "" {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Scheduled day is required"})
-	}
-
-	scheduledDay, err := time.Parse("2006-01-02", req.ScheduledDay)
-	if err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid date format. Use YYYY-MM-DD"})
-	}
-
 	var startTime *time.Time
-	if req.StartTime != nil && *req.StartTime != "" {
-		parsedStart, err := time.Parse(time.RFC3339, *req.StartTime)
+	if req.StartTime != nil && strings.TrimSpace(*req.StartTime) != "" {
+		parsedStart, err := time.Parse(time.RFC3339, strings.TrimSpace(*req.StartTime))
 		if err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid start time format. Use RFC3339"})
 		}
@@ -251,33 +248,18 @@ func (h *JobHandler) Update(c *fiber.Ctx) error {
 	}
 
 	var endTime *time.Time
-	if req.EndTime != nil && *req.EndTime != "" {
-		parsedEnd, err := time.Parse(time.RFC3339, *req.EndTime)
+	if req.EndTime != nil && strings.TrimSpace(*req.EndTime) != "" {
+		parsedEnd, err := time.Parse(time.RFC3339, strings.TrimSpace(*req.EndTime))
 		if err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid end time format. Use RFC3339"})
 		}
 		endTime = &parsedEnd
 	}
 
-	err = h.service.UpdateJob(
-		c.UserContext(),
-		id,
-		req.TeamID,
-		req.Name,
-		req.Email,
-		req.PhoneNumber,
-		req.Address,
-		req.JobPayout,
-		scheduledDay,
-		startTime,
-		endTime,
-		req.Notes,
-		req.CustomerSubmittedNotes,
-		req.CompletedNotes,
-		req.ServicesRequested,
-		req.Draft,
-	)
-	if err != nil {
+	if err := h.service.UpdateCompletionDetails(c.UserContext(), id, startTime, endTime, req.CompletedNotes); err != nil {
+		if strings.Contains(err.Error(), "end time cannot be before start time") {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+		}
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 	}
 
@@ -401,7 +383,19 @@ func (h *JobHandler) UnSetDraft(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid job ID"})
 	}
 
-	if err := h.service.UnSetDraft(c.UserContext(), id); err != nil {
+	var req struct {
+		ScheduledDay *time.Time `json:"scheduled_day"`
+	}
+	if err := c.BodyParser(&req); err != nil && len(c.Body()) > 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid request body"})
+	}
+
+	var scheduledDay time.Time
+	if req.ScheduledDay != nil {
+		scheduledDay = *req.ScheduledDay
+	}
+
+	if err := h.service.UnSetDraft(c.UserContext(), id, scheduledDay); err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 	}
 

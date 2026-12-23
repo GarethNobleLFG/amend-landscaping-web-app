@@ -6,13 +6,15 @@ import { CompletedDetailsCard } from "../../../../components/ui/completed-detail
 import { MarkCompleteModal } from "./mark-complete-modal";
 import { useNotification } from "~/components/ui/notification-toast";
 import { parseServices } from "~/utils/service-utils";
+import { shouldWarnTeamEmail } from "~/utils/date-utils";
 import { ServicesList } from "~/components/ui/services-list";
+import { EmailConfirmModal } from "./email-confirm-modal";
 
 interface ViewModalProps {
   job: Job;
   teamsMap: Map<number, Team>;
   deleteAction: any;
-  updateAction?: any;
+  updateCompletionAction?: any;
   unDraftAction?: any;
   onClose$: PropFunction<() => void>;
   onEdit$: PropFunction<(job: Job) => void>;
@@ -22,13 +24,15 @@ export const ViewModal = component$<ViewModalProps>(({
   job,
   teamsMap,
   deleteAction,
-  updateAction,
+  updateCompletionAction,
   unDraftAction,
   onClose$,
   onEdit$,
 }) => {
   const isDeleting = useSignal(false);
   const isUnDrafting = useSignal(false);
+  const isConfirmPublishOpen = useSignal(false);
+  const isConfirmDeleteOpen = useSignal(false);
   const errorMessage = useSignal("");
   const isMarkCompleteOpen = useSignal(false);
   const notify = useNotification();
@@ -43,15 +47,19 @@ export const ViewModal = component$<ViewModalProps>(({
 
   const resolvedServices = parseServices(job.services_requested);
 
-  const handleUnDraft = $(async () => {
+  const submitUnDraft = $(async () => {
     if (!unDraftAction || isUnDrafting.value || isDeleting.value) return;
     isUnDrafting.value = true;
     errorMessage.value = "";
     notify.loading("Publishing draft job...");
+    isConfirmPublishOpen.value = false;
     onClose$();
 
     try {
-      const res = await unDraftAction.submit({ id: job.id });
+      const res = await unDraftAction.submit({
+        id: job.id,
+        scheduled_day: job.scheduled_day ?? null,
+      });
       const isOk = res?.status === 200 || res?.value?.success;
 
       if (isOk) {
@@ -70,11 +78,28 @@ export const ViewModal = component$<ViewModalProps>(({
     }
   });
 
-  const handleDelete = $(async () => {
+  const handleUnDraft = $(async () => {
+    if (!unDraftAction || isUnDrafting.value || isDeleting.value) return;
+
+    if (
+      shouldWarnTeamEmail({
+        draft: false,
+        scheduledDay: job.scheduled_day,
+      })
+    ) {
+      isConfirmPublishOpen.value = true;
+      return;
+    }
+
+    await submitUnDraft();
+  });
+
+  const submitDelete = $(async () => {
     if (isDeleting.value) return;
     isDeleting.value = true;
     errorMessage.value = "";
     notify.loading("Deleting scheduled job...");
+    isConfirmDeleteOpen.value = false;
     onClose$();
 
     try {
@@ -97,6 +122,22 @@ export const ViewModal = component$<ViewModalProps>(({
     }
   });
 
+  const handleDelete = $(async () => {
+    if (isDeleting.value) return;
+
+    if (
+      shouldWarnTeamEmail({
+        draft: job.draft,
+        scheduledDay: job.scheduled_day,
+      })
+    ) {
+      isConfirmDeleteOpen.value = true;
+      return;
+    }
+
+    await submitDelete();
+  });
+
   const isBusy = isDeleting.value || isUnDrafting.value;
 
   return (
@@ -104,9 +145,8 @@ export const ViewModal = component$<ViewModalProps>(({
       <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs overflow-y-auto">
         {/* Centers the combined ViewModal + CompletedDetailsCard group on lg screens when completed */}
         <div
-          class={`relative max-w-2xl w-full my-auto transition-transform ${
-            isCompleted ? "lg:-translate-x-[calc(10rem+0.5rem)]" : ""
-          }`}
+          class={`relative max-w-2xl w-full my-auto transition-transform ${isCompleted ? "lg:-translate-x-[calc(10rem+0.5rem)]" : ""
+            }`}
         >
           {/* Main View Modal Card */}
           <div class="bg-white rounded-3xl w-full p-8 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto">
@@ -252,7 +292,7 @@ export const ViewModal = component$<ViewModalProps>(({
               </button>
 
               <div class="flex items-center gap-2.5 flex-wrap">
-                {!isDraft && !isCompleted && updateAction && (
+                {!isDraft && !isCompleted && (
                   <button
                     type="button"
                     onClick$={() => (isMarkCompleteOpen.value = true)}
@@ -302,7 +342,7 @@ export const ViewModal = component$<ViewModalProps>(({
       {isMarkCompleteOpen.value && (
         <MarkCompleteModal
           job={job}
-          updateAction={updateAction}
+          updateCompletionAction={updateCompletionAction}
           onClose$={() => (isMarkCompleteOpen.value = false)}
           onSuccess$={() => {
             isMarkCompleteOpen.value = false;
@@ -310,6 +350,31 @@ export const ViewModal = component$<ViewModalProps>(({
           }}
         />
       )}
+
+      <EmailConfirmModal
+        open={isConfirmPublishOpen.value}
+        title="Publish Draft Job"
+        message="This action will notify the corresponding team by email. Confirm?"
+        confirmLabel="Publish Draft"
+        loading={isUnDrafting.value}
+        onCancel$={$(() => {
+          isConfirmPublishOpen.value = false;
+        })}
+        onConfirm$={submitUnDraft}
+      />
+
+      <EmailConfirmModal
+        open={isConfirmDeleteOpen.value}
+        title="Delete Job"
+        message="This action will notify the corresponding team by email. Confirm?"
+        confirmLabel="Delete Job"
+        variant="danger"
+        loading={isDeleting.value}
+        onCancel$={$(() => {
+          isConfirmDeleteOpen.value = false;
+        })}
+        onConfirm$={submitDelete}
+      />
     </>
   );
 });

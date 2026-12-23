@@ -4,8 +4,8 @@ import {
   useJobsByMonth,
   useDeleteJob,
   useCreateJob,
-  useUpdateJob,
   useUpdateSchedule,
+  useUpdateCompletionDetails,
   useUnDraftJob,
   type Job,
 } from "~/hooks/job-handling";
@@ -25,8 +25,8 @@ export {
   useTeams,
   useDeleteJob,
   useCreateJob,
-  useUpdateJob,
   useUpdateSchedule,
+  useUpdateCompletionDetails,
   useUnDraftJob,
   useAmendServices,
 };
@@ -38,8 +38,8 @@ export default component$(() => {
   const teamsLoader = useTeams();
   const deleteAction = useDeleteJob();
   const createAction = useCreateJob();
-  const updateAction = useUpdateJob();
   const updateScheduleAction = useUpdateSchedule();
+  const updateCompletionDetailsAction = useUpdateCompletionDetails();
   const unDraftAction = useUnDraftJob();
 
   const servicesLoader = useAmendServices();
@@ -165,7 +165,7 @@ export default component$(() => {
               jobs={dayJobs}
               teamsMap={teamsMap.value}
               deleteAction={deleteAction}
-              updateAction={updateAction}
+              updateCompletionAction={updateCompletionDetailsAction}
               unDraftAction={unDraftAction}
               onEditJob$={(job) => {
                 editingJob.value = job;

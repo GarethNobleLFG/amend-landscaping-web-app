@@ -5,14 +5,14 @@ import { useNotification } from "~/components/ui/notification-toast";
 
 interface MarkCompleteModalProps {
   job: Job;
-  updateAction: any;
+  updateCompletionAction: any;
   onClose$: PropFunction<() => void>;
   onSuccess$: PropFunction<() => void>;
 }
 
 export const MarkCompleteModal = component$<MarkCompleteModalProps>(({
   job,
-  updateAction,
+  updateCompletionAction,
   onClose$,
   onSuccess$,
 }) => {
@@ -67,21 +67,11 @@ export const MarkCompleteModal = component$<MarkCompleteModalProps>(({
     notify.loading("Completing job...");
 
     try {
-      const res = await updateAction.submit({
+      const res = await updateCompletionAction.submit({
         id: job.id,
-        team_id: job.team_id ? Number(job.team_id) : null,
-        name: job.name ?? null,
-        email: job.email ?? null,
-        phone_number: job.phone_number ?? null,
-        address: job.address ?? null,
-        job_payout: job.job_payout ?? null,
-        scheduled_day: scheduledDate,
         start_time: startDateTime,
         end_time: endDateTime,
-        completed: true,
-        notes: job.notes ?? null,
         completed_notes: completedNotesSignal.value.trim() || null,
-        services_requested: job.services_requested ?? null,
       });
 
       const isOk = res?.status === 200 || res?.value?.success;

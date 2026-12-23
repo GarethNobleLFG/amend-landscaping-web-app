@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
+	"cerm-api/internal/dto"
 	"cerm-api/internal/enums"
 	"cerm-api/internal/model"
 	"cerm-api/internal/repository"
@@ -43,25 +45,38 @@ type JobService interface {
 	GetCurrentWeekNonDraftPayoutSum(ctx context.Context) (float64, error)
 	GetWeeklyHoursWorkedByTeam(ctx context.Context, teamID int64) (float64, error)
 	GetWeeklyCountsByTeam(ctx context.Context, teamID int64) (repository.WeeklyJobCompletionCounts, error)
-	UpdateJob(ctx context.Context, id int64, teamID *int64, name *string, email *string, phoneNumber *string, address *string, jobPayout *float64, scheduledDay time.Time, startTime *time.Time, endTime *time.Time, notes *string, customerSubmittedNotes *string, completedNotes *string, servicesRequested json.RawMessage, draft bool) error
+	UpdateCompletionDetails(ctx context.Context, id int64, startTime *time.Time, endTime *time.Time, completedNotes *string) error
 	UpdateSchedule(ctx context.Context, id int64, scheduledDay time.Time, notes *string, servicesRequested json.RawMessage) error
 	SetStartTime(ctx context.Context, id int64, startTime time.Time) error
 	SetEndTime(ctx context.Context, id int64, endTime time.Time, completedNotes *string, images []CompletionImageInput) ([]string, error)
-	UnSetDraft(ctx context.Context, id int64) error
+	UnSetDraft(ctx context.Context, id int64, scheduledDay time.Time) error
 	DeleteJob(ctx context.Context, id int64) error
 }
 
 type jobService struct {
-	jobRepo        repository.JobRepository
-	jobProfileRepo JobProfileService
-	supabaseSvc    SupabaseService
+	jobRepo         repository.JobRepository
+	jobProfileRepo  repository.JobProfileRepository
+	supabaseService SupabaseService
+	emailService    EmailService
+	userService     UserService
+	teamService     TeamService
 }
 
-func NewJobService(jobRepo repository.JobRepository, jobProfileRepo JobProfileService, supabaseSvc SupabaseService) JobService {
+func NewJobService(
+	jobRepo repository.JobRepository,
+	jobProfileRepo repository.JobProfileRepository,
+	supabaseService SupabaseService,
+	emailService EmailService,
+	userService UserService,
+	teamService TeamService,
+) JobService {
 	return &jobService{
-		jobRepo:        jobRepo,
-		jobProfileRepo: jobProfileRepo,
-		supabaseSvc:    supabaseSvc,
+		jobRepo:         jobRepo,
+		jobProfileRepo:  jobProfileRepo,
+		supabaseService: supabaseService,
+		emailService:    emailService,
+		userService:     userService,
+		teamService:     teamService,
 	}
 }
 
@@ -94,7 +109,7 @@ func (s *jobService) CreateJob(
 		return nil, fmt.Errorf("invalid repeat interval: %q", repeatInterval)
 	}
 
-	profile, err := s.jobProfileRepo.GetJobProfileByID(ctx, jobProfileID)
+	profile, err := s.jobProfileRepo.GetByID(ctx, jobProfileID)
 	if err != nil {
 		return nil, fmt.Errorf("service failed to fetch job profile: %w", err)
 	}
@@ -124,6 +139,7 @@ func (s *jobService) CreateJob(
 		count = 1
 	}
 
+	weekStart, weekEnd := utils.CurrentESTWeekRange(time.Now())
 	createdIDs := make([]int64, 0, count)
 
 	for i := 0; i < count; i++ {
@@ -173,6 +189,35 @@ func (s *jobService) CreateJob(
 		}
 
 		createdIDs = append(createdIDs, id)
+		if !draft && teamID != nil && s.emailService != nil && s.userService != nil && utils.IsWithinESTWeek(nextScheduled, weekStart, weekEnd) {
+			emails, err := s.userService.GetEmailsByTeamID(ctx, *teamID)
+			if err != nil {
+				log.Printf("Warning: failed to resolve team emails for job %d (team %d): %v", id, *teamID, err)
+			} else if len(emails) > 0 {
+				var teamName string
+				if s.teamService != nil {
+					resolvedTeamName, teamErr := s.teamService.GetNameByID(ctx, int(*teamID))
+					if teamErr != nil {
+						log.Printf("Warning: failed to resolve team name for job %d (team %d): %v", id, *teamID, teamErr)
+					} else {
+						teamName = resolvedTeamName
+					}
+				}
+
+				scheduledCopy := nextScheduled
+				payload := dto.ScheduleChangeEmailDTO{
+					Emails:            emails,
+					TeamName:          teamName,
+					Name:              name,
+					Address:           address,
+					ServicesRequested: servicesCopy,
+					ScheduledDate:     &scheduledCopy,
+				}
+				if sendErr := s.emailService.SendJobCreated(payload); sendErr != nil {
+					log.Printf("Warning: failed to send job created email for job %d: %v", id, sendErr)
+				}
+			}
+		}
 	}
 
 	return createdIDs, nil
@@ -308,36 +353,31 @@ func (s *jobService) GetWeeklyCountsByTeam(
 	return counts, nil
 }
 
-// UpdateJob updates an existing job record
-func (s *jobService) UpdateJob(ctx context.Context, id int64, teamID *int64, name *string, email *string, phoneNumber *string, address *string, jobPayout *float64, scheduledDay time.Time, startTime *time.Time, endTime *time.Time, notes *string, customerSubmittedNotes *string, completedNotes *string, servicesRequested json.RawMessage, draft bool) error {
+// UpdateCompletionDetails updates start_time, end_time, and completed_notes for a job
+func (s *jobService) UpdateCompletionDetails(
+	ctx context.Context,
+	id int64,
+	startTime *time.Time,
+	endTime *time.Time,
+	completedNotes *string,
+) error {
 	if id <= 0 {
 		return fmt.Errorf("invalid job ID")
 	}
-	if jobPayout != nil && *jobPayout < 0 {
-		return fmt.Errorf("invalid job payout: cannot be negative")
+	if startTime != nil && endTime != nil && endTime.Before(*startTime) {
+		return fmt.Errorf("end time cannot be before start time")
 	}
 
-	job := &model.Job{
-		ID:                     id,
-		TeamID:                 teamID,
-		Name:                   name,
-		Email:                  email,
-		PhoneNumber:            phoneNumber,
-		Address:                address,
-		JobPayout:              jobPayout,
-		ScheduledDay:           scheduledDay,
-		StartTime:              startTime,
-		EndTime:                endTime,
-		Notes:                  notes,
-		CustomerSubmittedNotes: customerSubmittedNotes,
-		CompletedNotes:         completedNotes,
-		ServicesRequested:      servicesRequested,
-		Draft:                  draft,
+	var normalizedNotes *string
+	if completedNotes != nil {
+		trimmed := strings.TrimSpace(*completedNotes)
+		if trimmed != "" {
+			normalizedNotes = &trimmed
+		}
 	}
 
-	err := s.jobRepo.Update(ctx, job)
-	if err != nil {
-		return fmt.Errorf("service failed to update job: %w", err)
+	if err := s.jobRepo.UpdateCompletionDetails(ctx, id, startTime, endTime, normalizedNotes); err != nil {
+		return fmt.Errorf("service failed to update job completion details: %w", err)
 	}
 
 	return nil
@@ -368,6 +408,22 @@ func (s *jobService) UpdateSchedule(
 
 	if err := s.jobRepo.UpdateSchedule(ctx, id, scheduledDay, normalizedNotes, servicesRequested); err != nil {
 		return fmt.Errorf("service failed to update job schedule: %w", err)
+	}
+
+	if !s.shouldNotifyScheduleChange(scheduledDay) {
+		return nil
+	}
+
+	job, err := s.jobRepo.GetByID(ctx, id)
+	if err != nil {
+		log.Printf("Warning: failed to load job %d for schedule email notification: %v", id, err)
+		return nil
+	}
+
+	if payload, ok := s.buildScheduleChangeEmailPayload(ctx, job, scheduledDay, servicesRequested); ok {
+		if sendErr := s.emailService.SendJobEdited(payload); sendErr != nil {
+			log.Printf("Warning: failed to send job schedule updated email for job %d: %v", id, sendErr)
+		}
 	}
 
 	return nil
@@ -422,10 +478,10 @@ func (s *jobService) SetEndTime(
 
 	uploadedURLs := make([]string, 0, len(images))
 	for _, img := range images {
-		if s.supabaseSvc == nil {
+		if s.supabaseService == nil {
 			return nil, fmt.Errorf("supabase storage service is not configured")
 		}
-		url, err := s.supabaseSvc.UploadJobCompletionImage(ctx, id, img.Filename, img.ContentType, img.Data)
+		url, err := s.supabaseService.UploadJobCompletionImage(ctx, id, img.Filename, img.ContentType, img.Data)
 		if err != nil {
 			return nil, fmt.Errorf("service failed to upload completion image: %w", err)
 		}
@@ -440,13 +496,29 @@ func (s *jobService) SetEndTime(
 }
 
 // SetDraft unsets a job as a draft (draft = false)
-func (s *jobService) UnSetDraft(ctx context.Context, id int64) error {
+func (s *jobService) UnSetDraft(ctx context.Context, id int64, scheduledDay time.Time) error {
 	if id <= 0 {
 		return fmt.Errorf("invalid job ID")
 	}
 
 	if err := s.jobRepo.UnSetDraft(ctx, id); err != nil {
 		return fmt.Errorf("service failed to set job draft: %w", err)
+	}
+
+	if !s.shouldNotifyScheduleChange(scheduledDay) {
+		return nil
+	}
+
+	job, err := s.jobRepo.GetByID(ctx, id)
+	if err != nil {
+		log.Printf("Warning: failed to load job %d for job created email notification: %v", id, err)
+		return nil
+	}
+
+	if payload, ok := s.buildScheduleChangeEmailPayload(ctx, job, scheduledDay, nil); ok {
+		if sendErr := s.emailService.SendJobCreated(payload); sendErr != nil {
+			log.Printf("Warning: failed to send job created email for job %d: %v", id, sendErr)
+		}
 	}
 
 	return nil
@@ -458,10 +530,100 @@ func (s *jobService) DeleteJob(ctx context.Context, id int64) error {
 		return fmt.Errorf("invalid job ID")
 	}
 
-	err := s.jobRepo.Delete(ctx, id)
-	if err != nil {
+	var job *repository.JobWithProfile
+	var shouldNotify bool
+	if s.emailService != nil && s.userService != nil {
+		loadedJob, err := s.jobRepo.GetByID(ctx, id)
+		if err != nil {
+			log.Printf("Warning: failed to load job %d for job removed email notification: %v", id, err)
+		} else if loadedJob != nil && s.shouldNotifyScheduleChange(loadedJob.ScheduledDay) {
+			job = loadedJob
+			shouldNotify = true
+		}
+	}
+
+	if err := s.jobRepo.Delete(ctx, id); err != nil {
 		return fmt.Errorf("service failed to delete job: %w", err)
 	}
 
+	if !shouldNotify {
+		return nil
+	}
+
+	if payload, ok := s.buildScheduleChangeEmailPayload(ctx, job, time.Time{}, nil); ok {
+		if sendErr := s.emailService.SendJobRemoved(payload); sendErr != nil {
+			log.Printf("Warning: failed to send job removed email for job %d: %v", id, sendErr)
+		}
+	}
+
 	return nil
+}
+
+func (s *jobService) shouldNotifyScheduleChange(scheduledDay time.Time) bool {
+	if s.emailService == nil || s.userService == nil || scheduledDay.IsZero() {
+		return false
+	}
+	weekStart, weekEnd := utils.CurrentESTWeekRange(time.Now())
+	return utils.IsWithinESTWeek(scheduledDay, weekStart, weekEnd)
+}
+
+func (s *jobService) buildScheduleChangeEmailPayload(
+	ctx context.Context,
+	job *repository.JobWithProfile,
+	scheduledDay time.Time,
+	servicesOverride json.RawMessage,
+) (dto.ScheduleChangeEmailDTO, bool) {
+	if job == nil || job.Draft || job.TeamID == nil {
+		return dto.ScheduleChangeEmailDTO{}, false
+	}
+
+	effectiveDay := scheduledDay
+	if effectiveDay.IsZero() {
+		effectiveDay = job.ScheduledDay
+	}
+	if !s.shouldNotifyScheduleChange(effectiveDay) {
+		return dto.ScheduleChangeEmailDTO{}, false
+	}
+
+	emails, err := s.userService.GetEmailsByTeamID(ctx, *job.TeamID)
+	if err != nil {
+		log.Printf("Warning: failed to resolve team emails for job %d (team %d): %v", job.ID, *job.TeamID, err)
+		return dto.ScheduleChangeEmailDTO{}, false
+	}
+	if len(emails) == 0 {
+		return dto.ScheduleChangeEmailDTO{}, false
+	}
+
+	var teamName string
+	if s.teamService != nil {
+		resolvedTeamName, teamErr := s.teamService.GetNameByID(ctx, int(*job.TeamID))
+		if teamErr != nil {
+			log.Printf("Warning: failed to resolve team name for job %d (team %d): %v", job.ID, *job.TeamID, teamErr)
+		} else {
+			teamName = resolvedTeamName
+		}
+	}
+
+	var name, address string
+	if job.Name != nil {
+		name = *job.Name
+	}
+	if job.Address != nil {
+		address = *job.Address
+	}
+
+	services := servicesOverride
+	if len(services) == 0 {
+		services = job.ServicesRequested
+	}
+
+	scheduledCopy := effectiveDay
+	return dto.ScheduleChangeEmailDTO{
+		Emails:            emails,
+		TeamName:          teamName,
+		Name:              name,
+		Address:           address,
+		ServicesRequested: services,
+		ScheduledDate:     &scheduledCopy,
+	}, true
 }

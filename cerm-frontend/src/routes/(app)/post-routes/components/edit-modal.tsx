@@ -4,7 +4,9 @@ import type { Service } from "~/hooks/amend-api-handling";
 import { IconX } from "../../../../components/ui/icons";
 import { useNotification } from "~/components/ui/notification-toast";
 import { parseServices } from "~/utils/service-utils";
+import { shouldWarnTeamEmail } from "~/utils/date-utils";
 import { ServicesChecklist } from "~/components/ui/services-checklist";
+import { EmailConfirmModal } from "./email-confirm-modal";
 
 interface EditModalProps {
   job: Job;
@@ -17,6 +19,7 @@ export const EditModal = component$(({ job, availableServices = [], updateAction
   const initialDate = job.scheduled_day ? job.scheduled_day.split("T")[0] : "";
   const scheduledDayInput = useSignal(initialDate);
   const notesInput = useSignal(job.notes ?? "");
+  const isConfirmEmailOpen = useSignal(false);
   const isSubmitting = useSignal(false);
   const errorMessage = useSignal("");
 
@@ -30,7 +33,7 @@ export const EditModal = component$(({ job, availableServices = [], updateAction
     ? availableServices.map((s) => s.name)
     : Object.keys(selectedServices.value);
 
-  const handleSubmit = $(async () => {
+  const submitUpdate = $(async () => {
     if (isSubmitting.value) return;
     errorMessage.value = "";
 
@@ -42,6 +45,7 @@ export const EditModal = component$(({ job, availableServices = [], updateAction
 
     isSubmitting.value = true;
     notify.loading("Updating scheduled job...");
+    isConfirmEmailOpen.value = false;
     onClose$();
 
     const trimmedNotes = notesInput.value.trim();
@@ -66,6 +70,29 @@ export const EditModal = component$(({ job, availableServices = [], updateAction
     } finally {
       isSubmitting.value = false;
     }
+  });
+
+  const handleSubmit = $(async () => {
+    if (isSubmitting.value) return;
+    errorMessage.value = "";
+
+    const trimmedDate = scheduledDayInput.value.trim();
+    if (!trimmedDate) {
+      errorMessage.value = "Scheduled date is required.";
+      return;
+    }
+
+    if (
+      shouldWarnTeamEmail({
+        draft: job.draft,
+        scheduledDay: trimmedDate,
+      })
+    ) {
+      isConfirmEmailOpen.value = true;
+      return;
+    }
+
+    await submitUpdate();
   });
 
   const customerName = job.name?.trim() || `Job #${job.id}`;
@@ -140,6 +167,18 @@ export const EditModal = component$(({ job, availableServices = [], updateAction
           </button>
         </div>
       </div>
+
+      <EmailConfirmModal
+        open={isConfirmEmailOpen.value}
+        title="Update Job Schedule"
+        message="This action will notify the corresponding team by email. Confirm?"
+        confirmLabel="Update Job"
+        loading={isSubmitting.value}
+        onCancel$={$(() => {
+          isConfirmEmailOpen.value = false;
+        })}
+        onConfirm$={submitUpdate}
+      />
     </div>
   );
 });

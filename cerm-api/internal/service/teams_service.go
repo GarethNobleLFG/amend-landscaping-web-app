@@ -2,7 +2,9 @@ package service
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"fmt"
 
 	"cerm-api/internal/model"
 	"cerm-api/internal/repository"
@@ -11,6 +13,7 @@ import (
 type TeamService interface {
 	Create(ctx context.Context, name string, teamColor *string) (*model.Team, error)
 	GetByID(ctx context.Context, id int) (*model.Team, error)
+	GetNameByID(ctx context.Context, id int) (string, error)
 	GetAll(ctx context.Context) ([]*model.Team, error)
 	Update(ctx context.Context, id int, name string, teamColor *string) (*model.Team, error)
 	Delete(ctx context.Context, id int) error
@@ -47,6 +50,17 @@ func (s *teamService) GetByID(ctx context.Context, id int) (*model.Team, error) 
 		return nil, errors.New("team not found")
 	}
 	return team, nil
+}
+
+func (s *teamService) GetNameByID(ctx context.Context, id int) (string, error) {
+	name, err := s.repo.FindNameByID(ctx, id)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", errors.New("team not found")
+		}
+		return "", fmt.Errorf("failed to get team name for team %d: %w", id, err)
+	}
+	return name, nil
 }
 
 func (s *teamService) GetAll(ctx context.Context) ([]*model.Team, error) {

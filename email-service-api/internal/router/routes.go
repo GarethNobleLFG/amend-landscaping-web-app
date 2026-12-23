@@ -13,6 +13,7 @@ func SetupRoutes(
 	denialHandler *handler.DenialEmailHandler,
 	adminNotificationHandler *handler.AdminNotificationEmailHandler,
 	scheduleNotificationHandler *handler.ScheduleNotificationEmailHandler,
+	scheduleChangeHandler *handler.ScheduleChangeEmailHandler,
 ) {
 	app.Get("/health", func(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusOK).JSON(fiber.Map{
@@ -28,4 +29,7 @@ func SetupRoutes(
 	emailGroup.Post("/deny", denialHandler.SendDenialEmail)
 	emailGroup.Post("/admin/notify", adminNotificationHandler.SendAdminNotificationEmail)
 	emailGroup.Post("/weekly-schedule-notification", scheduleNotificationHandler.SendWeeklyScheduleNotificationEmails)
+	emailGroup.Post("/schedule-change/job-created", scheduleChangeHandler.SendJobCreatedEmail)
+	emailGroup.Post("/schedule-change/job-edited", scheduleChangeHandler.SendJobEditedEmail)
+	emailGroup.Post("/schedule-change/job-removed", scheduleChangeHandler.SendJobRemovedEmail)
 }

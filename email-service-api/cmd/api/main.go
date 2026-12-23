@@ -27,6 +27,7 @@ func main() {
 	denialSvc := service.NewDenialEmailService(sendEmailSvc)
 	adminNotificationSvc := service.NewAdminNotificationEmailService(sendEmailSvc)
 	scheduleNotificationSvc := service.NewScheduleNotificationEmailService(batchEmailSvc)
+	scheduleChangeSvc := service.NewScheduleChangeEmailService(batchEmailSvc)
 
 	// Handlers
 	approvalHandler := handler.NewApprovalEmailHandler(approvalSvc)
@@ -34,6 +35,7 @@ func main() {
 	denialHandler := handler.NewDenialEmailHandler(denialSvc)
 	adminNotificationHandler := handler.NewAdminNotificationEmailHandler(adminNotificationSvc)
 	scheduleNotificationHandler := handler.NewScheduleNotificationEmailHandler(scheduleNotificationSvc)
+	scheduleChangeHandler := handler.NewScheduleChangeEmailHandler(scheduleChangeSvc)
 
 	app := fiber.New(fiber.Config{
 		AppName:      "email-service-api",
@@ -51,6 +53,7 @@ func main() {
 		denialHandler,
 		adminNotificationHandler,
 		scheduleNotificationHandler,
+		scheduleChangeHandler,
 	)
 
 	// Start Server

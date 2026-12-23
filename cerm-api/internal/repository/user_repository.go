@@ -9,6 +9,11 @@ import (
 	"github.com/lib/pq"
 )
 
+type UserNameRole struct {
+	Name string `json:"name"`
+	Role string `json:"role"`
+}
+
 type UserRepository interface {
 	Create(ctx context.Context, user *model.User) error
 	Update(ctx context.Context, user *model.User) error
@@ -16,6 +21,8 @@ type UserRepository interface {
 	FindByID(ctx context.Context, id string) (*model.User, error)
 	FindAll(ctx context.Context) ([]*model.User, error)
 	GetEmailsByRoles(ctx context.Context, roles ...string) ([]string, error)
+	GetEmailsByTeamID(ctx context.Context, teamID int64) ([]string, error)
+	GetNamesAndRolesByTeamExcludingUser(ctx context.Context, teamID int, excludeUserID string) ([]UserNameRole, error)
 }
 
 type userRepository struct {
@@ -192,4 +199,77 @@ func (r *userRepository) GetEmailsByRoles(ctx context.Context, roles ...string) 
 	}
 
 	return emails, nil
+}
+
+func (r *userRepository) GetEmailsByTeamID(ctx context.Context, teamID int64) ([]string, error) {
+	query := `
+		SELECT email
+		FROM users
+		WHERE team_id = $1
+		  AND role <> 'INACTIVE'
+		  AND email IS NOT NULL
+		  AND email <> ''
+		ORDER BY email ASC
+	`
+
+	rows, err := r.db.QueryContext(ctx, query, teamID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var emails []string
+	for rows.Next() {
+		var email string
+		if err := rows.Scan(&email); err != nil {
+			return nil, err
+		}
+		emails = append(emails, email)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return emails, nil
+}
+
+func (r *userRepository) GetNamesAndRolesByTeamExcludingUser(ctx context.Context, teamID int, excludeUserID string) ([]UserNameRole, error) {
+	query := `
+		SELECT name, role
+		FROM users
+		WHERE team_id = $1
+		  AND id <> $2
+		  AND role <> 'INACTIVE'
+		  AND role <> 'ADMIN'
+		ORDER BY
+			CASE role
+				WHEN 'ADMIN' THEN 1
+				WHEN 'TEAM LEAD' THEN 2
+				WHEN 'EMPLOYEE' THEN 3
+				ELSE 4
+			END,
+			name ASC
+	`
+
+	rows, err := r.db.QueryContext(ctx, query, teamID, excludeUserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var members []UserNameRole
+	for rows.Next() {
+		var member UserNameRole
+		if err := rows.Scan(&member.Name, &member.Role); err != nil {
+			return nil, err
+		}
+		members = append(members, member)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return members, nil
 }

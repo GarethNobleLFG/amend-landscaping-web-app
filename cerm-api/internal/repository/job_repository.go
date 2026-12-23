@@ -23,7 +23,7 @@ type JobRepository interface {
 	GetWeeklyNonDraftPayoutSum(ctx context.Context, startDate time.Time, endDate time.Time) (float64, error)
 	GetWeeklyHoursWorkedByTeam(ctx context.Context, teamID int64, startDate time.Time, endDate time.Time) (float64, error)
 	GetWeeklyCountsByTeam(ctx context.Context, teamID int64, startDate time.Time, endDate time.Time) (WeeklyJobCompletionCounts, error)
-	Update(ctx context.Context, job *model.Job) error
+	UpdateCompletionDetails(ctx context.Context, id int64, startTime *time.Time, endTime *time.Time, completedNotes *string) error
 	UpdateSchedule(ctx context.Context, id int64, scheduledDay time.Time, notes *string, servicesRequested json.RawMessage) error
 	SetStartTime(ctx context.Context, id int64, startTime time.Time) error
 	SetEndTime(ctx context.Context, id int64, endTime time.Time, completedNotes *string, completionImages []string) error
@@ -402,53 +402,24 @@ func (r *jobRepo) GetWeeklyHoursWorkedByTeam(
 	return totalHours, nil
 }
 
-// Update modifies an existing job record by ID
-func (r *jobRepo) Update(ctx context.Context, job *model.Job) error {
-	if len(job.ServicesRequested) == 0 {
-		job.ServicesRequested = []byte("{}")
-	}
-
+// UpdateCompletionDetails updates start_time, end_time, and completed_notes for a job
+func (r *jobRepo) UpdateCompletionDetails(
+	ctx context.Context,
+	id int64,
+	startTime *time.Time,
+	endTime *time.Time,
+	completedNotes *string,
+) error {
 	query := `
 		UPDATE jobs
-		SET team_id = $1,
-		    name = $2,
-		    email = $3,
-		    phone_number = $4,
-		    address = $5,
-		    job_payout = $6,
-		    scheduled_day = $7,
-		    start_time = $8,
-		    end_time = $9,
-		    notes = $10,
-		    customer_submitted_notes = $11,
-		    completed_notes = $12,
-		    completion_images = $13,
-		    services_requested = $14,
-		    draft = $15
-		WHERE id = $16
+		SET start_time = $1,
+		    end_time = $2,
+		    completed_notes = $3
+		WHERE id = $4
 	`
-	result, err := r.db.ExecContext(
-		ctx,
-		query,
-		job.TeamID,
-		job.Name,
-		job.Email,
-		job.PhoneNumber,
-		job.Address,
-		job.JobPayout,
-		job.ScheduledDay,
-		job.StartTime,
-		job.EndTime,
-		job.Notes,
-		job.CustomerSubmittedNotes,
-		job.CompletedNotes,
-		pq.Array(job.CompletionImages),
-		job.ServicesRequested,
-		job.Draft,
-		job.ID,
-	)
+	result, err := r.db.ExecContext(ctx, query, startTime, endTime, completedNotes, id)
 	if err != nil {
-		return fmt.Errorf("failed to update job: %w", err)
+		return fmt.Errorf("failed to update job completion details: %w", err)
 	}
 
 	rowsAffected, err := result.RowsAffected()
@@ -457,7 +428,7 @@ func (r *jobRepo) Update(ctx context.Context, job *model.Job) error {
 	}
 
 	if rowsAffected == 0 {
-		return fmt.Errorf("job not found for update")
+		return fmt.Errorf("job not found for completion details update")
 	}
 
 	return nil

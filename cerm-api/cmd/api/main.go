@@ -53,14 +53,14 @@ func main() {
 	userService := service.NewUserService(userRepo)
 	emailService := service.NewEmailService(emailRepo, userService)
 	jobProfileService := service.NewJobProfileService(jobProfileRepo, emailService)
+	teamService := service.NewTeamService(teamRepo)
 	supabaseService, err := service.NewSupabaseService()
 	if err != nil {
 		log.Printf("Warning: Supabase storage service disabled: %v", err)
 	}
-	jobService := service.NewJobService(jobRepo, jobProfileService, supabaseService)
+	jobService := service.NewJobService(jobRepo, jobProfileRepo, supabaseService, emailService, userService, teamService)
 	historyService := service.NewJobProfileHistoryService(jobService)
 	amendApiService := service.NewAmendApiService(amendApiRepo)
-	teamService := service.NewTeamService(teamRepo)
 	adminDashboardService := service.NewAdminDashboardService(adminDashboardRepo, teamService, jobProfileService, jobService)
 	userDashboardService := service.NewUserDashboardService(jobService)
 

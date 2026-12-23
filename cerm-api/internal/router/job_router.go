@@ -15,13 +15,13 @@ func RegisterJobRoutes(app *fiber.App, jobHandler *handler.JobHandler) {
 	jobs.Get("/week", jobHandler.GetCurrentWeekJobs)
 	jobs.Get("/:id", jobHandler.GetByID)
 	jobs.Put("/:id/edit-scheduled-job", jobHandler.UpdateSchedule)
+	jobs.Put("/:id/completion-details", jobHandler.UpdateCompletionDetails)
 	jobs.Post("/:id/un-draft", jobHandler.UnSetDraft)
 	jobs.Delete("/:id", jobHandler.Delete)
 
 	teamJobs := app.Group("/api/jobs/team", middleware.AuthMiddleware(), middleware.RequireRole("ADMIN", "TEAM LEAD", "EMPLOYEE"))
 	teamJobs.Post("/:id/start", jobHandler.SetStartTime)
 	teamJobs.Get("/week", jobHandler.GetByWeekAndTeam)
-	teamJobs.Put("/:id", jobHandler.Update)
 
 	// TODO: work on getting this back under the above group with proper auth managemnt.
 	// 		 The frontend uses a completely client side function hook and cannot get cookie access

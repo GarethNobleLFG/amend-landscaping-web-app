@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"cerm-api/internal/dto"
 	"cerm-api/internal/enums"
 	"cerm-api/internal/model"
 	"cerm-api/internal/repository/http"
@@ -13,6 +14,9 @@ type EmailService interface {
 	SendApproval(profile model.JobProfile, customMessage string) error
 	SendDenial(profile model.JobProfile, customMessage string) error
 	SendWeeklyScheduleNotification(ctx context.Context) error
+	SendJobCreated(payload dto.ScheduleChangeEmailDTO) error
+	SendJobEdited(payload dto.ScheduleChangeEmailDTO) error
+	SendJobRemoved(payload dto.ScheduleChangeEmailDTO) error
 }
 
 type emailService struct {
@@ -57,6 +61,42 @@ func (s *emailService) SendWeeklyScheduleNotification(ctx context.Context) error
 
 	if err := s.emailRepo.SendWeeklyScheduleNotificationEmails(emails); err != nil {
 		return fmt.Errorf("failed to send weekly schedule notification emails: %w", err)
+	}
+
+	return nil
+}
+
+func (s *emailService) SendJobCreated(payload dto.ScheduleChangeEmailDTO) error {
+	if len(payload.Emails) == 0 {
+		return nil
+	}
+
+	if err := s.emailRepo.SendJobCreatedEmail(payload); err != nil {
+		return fmt.Errorf("failed to send job created email for %q: %w", payload.Name, err)
+	}
+
+	return nil
+}
+
+func (s *emailService) SendJobEdited(payload dto.ScheduleChangeEmailDTO) error {
+	if len(payload.Emails) == 0 {
+		return nil
+	}
+
+	if err := s.emailRepo.SendJobEditedEmail(payload); err != nil {
+		return fmt.Errorf("failed to send job edited email for %q: %w", payload.Name, err)
+	}
+
+	return nil
+}
+
+func (s *emailService) SendJobRemoved(payload dto.ScheduleChangeEmailDTO) error {
+	if len(payload.Emails) == 0 {
+		return nil
+	}
+
+	if err := s.emailRepo.SendJobRemovedEmail(payload); err != nil {
+		return fmt.Errorf("failed to send job removed email for %q: %w", payload.Name, err)
 	}
 
 	return nil
