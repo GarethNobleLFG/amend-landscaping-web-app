@@ -46,6 +46,7 @@ type JobService interface {
 	GetWeeklyHoursWorkedByTeam(ctx context.Context, teamID int64) (float64, error)
 	GetWeeklyCountsByTeam(ctx context.Context, teamID int64) (repository.WeeklyJobCompletionCounts, error)
 	UpdateJob(ctx context.Context, id int64, teamID *int64, name *string, email *string, phoneNumber *string, address *string, jobPayout *float64, scheduledDay time.Time, startTime *time.Time, endTime *time.Time, notes *string, customerSubmittedNotes *string, completedNotes *string, servicesRequested json.RawMessage, draft bool) error
+	UpdateCompletionDetails(ctx context.Context, id int64, startTime *time.Time, endTime *time.Time, completedNotes *string) error
 	UpdateSchedule(ctx context.Context, id int64, scheduledDay time.Time, notes *string, servicesRequested json.RawMessage) error
 	SetStartTime(ctx context.Context, id int64, startTime time.Time) error
 	SetEndTime(ctx context.Context, id int64, endTime time.Time, completedNotes *string, images []CompletionImageInput) ([]string, error)
@@ -383,6 +384,36 @@ func (s *jobService) UpdateJob(ctx context.Context, id int64, teamID *int64, nam
 	err := s.jobRepo.Update(ctx, job)
 	if err != nil {
 		return fmt.Errorf("service failed to update job: %w", err)
+	}
+
+	return nil
+}
+
+// UpdateCompletionDetails updates start_time, end_time, and completed_notes for a job
+func (s *jobService) UpdateCompletionDetails(
+	ctx context.Context,
+	id int64,
+	startTime *time.Time,
+	endTime *time.Time,
+	completedNotes *string,
+) error {
+	if id <= 0 {
+		return fmt.Errorf("invalid job ID")
+	}
+	if startTime != nil && endTime != nil && endTime.Before(*startTime) {
+		return fmt.Errorf("end time cannot be before start time")
+	}
+
+	var normalizedNotes *string
+	if completedNotes != nil {
+		trimmed := strings.TrimSpace(*completedNotes)
+		if trimmed != "" {
+			normalizedNotes = &trimmed
+		}
+	}
+
+	if err := s.jobRepo.UpdateCompletionDetails(ctx, id, startTime, endTime, normalizedNotes); err != nil {
+		return fmt.Errorf("service failed to update job completion details: %w", err)
 	}
 
 	return nil

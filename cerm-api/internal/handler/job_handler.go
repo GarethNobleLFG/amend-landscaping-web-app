@@ -64,6 +64,12 @@ type setEndTimeRequest struct {
 	CompletedNotes *string `json:"completed_notes" form:"completed_notes"`
 }
 
+type updateCompletionDetailsRequest struct {
+	StartTime      *string `json:"start_time" form:"start_time"`           // Expected format: RFC3339 (empty/null clears)
+	EndTime        *string `json:"end_time" form:"end_time"`               // Expected format: RFC3339 (empty/null clears)
+	CompletedNotes *string `json:"completed_notes" form:"completed_notes"` // Empty/null clears
+}
+
 // POST /api/jobs
 func (h *JobHandler) Create(c *fiber.Ctx) error {
 	var req createJobRequest
@@ -278,6 +284,47 @@ func (h *JobHandler) Update(c *fiber.Ctx) error {
 		req.Draft,
 	)
 	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
+	}
+
+	return c.Status(fiber.StatusOK).JSON(fiber.Map{"success": true})
+}
+
+// PUT /api/jobs/:id/completion
+func (h *JobHandler) UpdateCompletionDetails(c *fiber.Ctx) error {
+	idParam := c.Params("id")
+	id, err := strconv.ParseInt(idParam, 10, 64)
+	if err != nil || id <= 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid job ID"})
+	}
+
+	var req updateCompletionDetailsRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid request body"})
+	}
+
+	var startTime *time.Time
+	if req.StartTime != nil && strings.TrimSpace(*req.StartTime) != "" {
+		parsedStart, err := time.Parse(time.RFC3339, strings.TrimSpace(*req.StartTime))
+		if err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid start time format. Use RFC3339"})
+		}
+		startTime = &parsedStart
+	}
+
+	var endTime *time.Time
+	if req.EndTime != nil && strings.TrimSpace(*req.EndTime) != "" {
+		parsedEnd, err := time.Parse(time.RFC3339, strings.TrimSpace(*req.EndTime))
+		if err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid end time format. Use RFC3339"})
+		}
+		endTime = &parsedEnd
+	}
+
+	if err := h.service.UpdateCompletionDetails(c.UserContext(), id, startTime, endTime, req.CompletedNotes); err != nil {
+		if strings.Contains(err.Error(), "end time cannot be before start time") {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+		}
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 	}
 

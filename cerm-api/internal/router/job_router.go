@@ -15,6 +15,7 @@ func RegisterJobRoutes(app *fiber.App, jobHandler *handler.JobHandler) {
 	jobs.Get("/week", jobHandler.GetCurrentWeekJobs)
 	jobs.Get("/:id", jobHandler.GetByID)
 	jobs.Put("/:id/edit-scheduled-job", jobHandler.UpdateSchedule)
+	jobs.Put("/:id/completion-details", jobHandler.UpdateCompletionDetails)
 	jobs.Post("/:id/un-draft", jobHandler.UnSetDraft)
 	jobs.Delete("/:id", jobHandler.Delete)
 

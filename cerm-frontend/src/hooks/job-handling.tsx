@@ -334,6 +334,44 @@ export const useUpdateJob = globalAction$(
   })
 );
 
+export const useUpdateCompletionDetails = globalAction$(
+  async (data, { fail, cookie }) => {
+    const token = cookie.get("cerm_token");
+    if (!token) return fail(401, { message: "Unauthorized" });
+
+    const { id, ...payload } = data;
+
+    try {
+      const res = await fetch(`${API_BASE}/api/jobs/admin/${id}/completion-details`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token.value}`,
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const json = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        return fail(res.status, {
+          message: json.error ?? json.message ?? "Failed to update completion details",
+        });
+      }
+
+      return { success: true, data: json };
+    } catch {
+      return fail(500, { message: "Network error. Please try again." });
+    }
+  },
+  zod$({
+    id: z.coerce.number(),
+    start_time: z.string().optional().nullable(),
+    end_time: z.string().optional().nullable(),
+    completed_notes: z.string().optional().nullable(),
+  })
+);
+
 export const useUpdateSchedule = globalAction$(
   async (data, { fail, cookie }) => {
     const token = cookie.get("cerm_token");

@@ -24,6 +24,7 @@ type JobRepository interface {
 	GetWeeklyHoursWorkedByTeam(ctx context.Context, teamID int64, startDate time.Time, endDate time.Time) (float64, error)
 	GetWeeklyCountsByTeam(ctx context.Context, teamID int64, startDate time.Time, endDate time.Time) (WeeklyJobCompletionCounts, error)
 	Update(ctx context.Context, job *model.Job) error
+	UpdateCompletionDetails(ctx context.Context, id int64, startTime *time.Time, endTime *time.Time, completedNotes *string) error
 	UpdateSchedule(ctx context.Context, id int64, scheduledDay time.Time, notes *string, servicesRequested json.RawMessage) error
 	SetStartTime(ctx context.Context, id int64, startTime time.Time) error
 	SetEndTime(ctx context.Context, id int64, endTime time.Time, completedNotes *string, completionImages []string) error
@@ -458,6 +459,38 @@ func (r *jobRepo) Update(ctx context.Context, job *model.Job) error {
 
 	if rowsAffected == 0 {
 		return fmt.Errorf("job not found for update")
+	}
+
+	return nil
+}
+
+// UpdateCompletionDetails updates start_time, end_time, and completed_notes for a job
+func (r *jobRepo) UpdateCompletionDetails(
+	ctx context.Context,
+	id int64,
+	startTime *time.Time,
+	endTime *time.Time,
+	completedNotes *string,
+) error {
+	query := `
+		UPDATE jobs
+		SET start_time = $1,
+		    end_time = $2,
+		    completed_notes = $3
+		WHERE id = $4
+	`
+	result, err := r.db.ExecContext(ctx, query, startTime, endTime, completedNotes, id)
+	if err != nil {
+		return fmt.Errorf("failed to update job completion details: %w", err)
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to check rows affected: %w", err)
+	}
+
+	if rowsAffected == 0 {
+		return fmt.Errorf("job not found for completion details update")
 	}
 
 	return nil

@@ -15,6 +15,7 @@ interface ViewModalProps {
   teamsMap: Map<number, Team>;
   deleteAction: any;
   updateAction?: any;
+  updateCompletionAction?: any;
   unDraftAction?: any;
   onClose$: PropFunction<() => void>;
   onEdit$: PropFunction<(job: Job) => void>;
@@ -25,6 +26,7 @@ export const ViewModal = component$<ViewModalProps>(({
   teamsMap,
   deleteAction,
   updateAction,
+  updateCompletionAction,
   unDraftAction,
   onClose$,
   onEdit$,
@@ -342,7 +344,7 @@ export const ViewModal = component$<ViewModalProps>(({
       {isMarkCompleteOpen.value && (
         <MarkCompleteModal
           job={job}
-          updateAction={updateAction}
+          updateCompletionAction={updateCompletionAction}
           onClose$={() => (isMarkCompleteOpen.value = false)}
           onSuccess$={() => {
             isMarkCompleteOpen.value = false;
