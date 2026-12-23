@@ -1,5 +1,5 @@
 import { component$, useSignal, useComputed$, useTask$, $ } from "@builder.io/qwik";
-import { useLocation, useNavigate } from "@builder.io/qwik-city";
+import { DocumentHead, useLocation, useNavigate } from "@builder.io/qwik-city";
 import {
   useJobsByMonth,
   useDeleteJob,
@@ -202,3 +202,13 @@ export default component$(() => {
     </div>
   );
 });
+
+export const head: DocumentHead = {
+  title: "Post Routes | Amend Portal",
+  meta: [
+    {
+      name: "description",
+      content: "Post Routes",
+    },
+  ],
+};

@@ -21,7 +21,7 @@ type amendApiHttpRepository struct {
 }
 
 func NewAmendApiHttpRepository() AmendApiHttpRepository {
-	url := os.Getenv("AMEND_API_URL")
+	url := os.Getenv("WEBSITE_API_URL")
 	if url == "" {
 		url = "http://api:3001"
 	}

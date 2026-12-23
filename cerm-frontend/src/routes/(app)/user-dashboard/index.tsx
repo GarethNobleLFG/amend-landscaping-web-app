@@ -8,6 +8,7 @@ import {
 import { DashboardCard } from "~/components/ui/dashboard-card";
 import { Placeholder } from "~/components/ui/placeholder";
 import { TeamMembersCard } from "./components/team-members-card";
+import { DocumentHead } from "@builder.io/qwik-city";
 
 export {
   useMyTeam,
@@ -71,3 +72,13 @@ export default component$(() => {
     </div>
   );
 });
+
+export const head: DocumentHead = {
+  title: "User Dashboard | Amend Portal",
+  meta: [
+    {
+      name: "description",
+      content: "User Dashboard",
+    },
+  ],
+};

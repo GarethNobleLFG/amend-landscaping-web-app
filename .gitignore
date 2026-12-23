@@ -103,3 +103,6 @@ lerna-debug.log*
 !.yarn/releases
 
 .vite
+
+# Shell scripts
+set-cerm-secrets.sh

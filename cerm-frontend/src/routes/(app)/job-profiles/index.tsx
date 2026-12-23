@@ -1,5 +1,5 @@
 import { component$, useSignal, useVisibleTask$, $ } from "@builder.io/qwik";
-import { useNavigate } from "@builder.io/qwik-city";
+import { DocumentHead, useNavigate } from "@builder.io/qwik-city";
 import {
   useApprovedProfiles,
   useCreateJobProfile,
@@ -470,3 +470,13 @@ export default component$(() => {
     </div>
   );
 });
+
+export const head: DocumentHead = {
+  title: "Job Profiles | Amend Portal",
+  meta: [
+    {
+      name: "description",
+      content: "Job Profiles",
+    },
+  ],
+};

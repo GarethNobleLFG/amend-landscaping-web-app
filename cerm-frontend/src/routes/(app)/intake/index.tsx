@@ -12,6 +12,7 @@ import { IntakeCard } from "./components/intake-card";
 import { DescriptionModal } from "./components/description-modal";
 import { ApproveModal } from "./components/approve-modal";
 import { DeleteModal } from "../../../components/ui/delete-modal";
+import { DocumentHead } from "@builder.io/qwik-city";
 
 export { useIntakeApprovalUpdate, useDeleteJobProfile, useAmendServices, useDenyIntakeProfile };
 
@@ -230,3 +231,13 @@ export default component$(() => {
     </div>
   );
 });
+
+export const head: DocumentHead = {
+  title: "Intake | Amend Portal",
+  meta: [
+    {
+      name: "description",
+      content: "Intake",
+    },
+  ],
+};
