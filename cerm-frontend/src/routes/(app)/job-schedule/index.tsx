@@ -1,5 +1,5 @@
 import { component$, useComputed$, $ } from "@builder.io/qwik";
-import { useLocation, useNavigate } from "@builder.io/qwik-city";
+import { DocumentHead, useLocation, useNavigate } from "@builder.io/qwik-city";
 import { useJobsByWeekAndTeam, useSetStartTime, type Job } from "~/hooks/job-handling";
 import { useMyTeam } from "~/hooks/teams-handling";
 import { useAuthUser } from "~/hooks/user-auth";
@@ -150,3 +150,13 @@ export default component$(() => {
     </div>
   );
 });
+
+export const head: DocumentHead = {
+  title: "Job Schedule | Amend Portal",
+  meta: [
+    {
+      name: "description",
+      content: "Job Schedule",
+    },
+  ],
+};

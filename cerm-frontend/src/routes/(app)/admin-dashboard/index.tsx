@@ -1,5 +1,5 @@
 import { component$, useComputed$, useSignal, $ } from "@builder.io/qwik";
-import { useNavigate, useLocation } from "@builder.io/qwik-city";
+import { useNavigate, useLocation, DocumentHead } from "@builder.io/qwik-city";
 import { useCurrentWeekJobs, type WeeklyJob } from "~/hooks/job-handling";
 import { useTeams, type Team } from "~/hooks/teams-handling";
 import {
@@ -208,3 +208,13 @@ export default component$(() => {
     </div>
   );
 });
+
+export const head: DocumentHead = {
+  title: "Admin Dashboard | Amend Portal",
+  meta: [
+    {
+      name: "description",
+      content: "Admin Dashboard",
+    },
+  ],
+};
