@@ -207,7 +207,10 @@ export default component$(() => {
 
         {/* Dynamic Main Workspace Container */}
         <main class="flex-1 overflow-y-auto px-4 md:px-6 py-4 flex flex-col items-center">
-          <div class="w-full max-w-5xl pb-[calc(4rem+env(safe-area-inset-bottom)+3rem)] md:pb-6">
+          <div
+            key={location.url.pathname}
+            class="w-full max-w-5xl pb-[calc(4rem+env(safe-area-inset-bottom)+3rem)] md:pb-6"
+          >
             <Slot />
           </div>
         </main>
