@@ -218,19 +218,19 @@ export const ViewModal = component$<ViewModalProps>(({
             {/* Information Section */}
             <div class="mb-6">
               <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2.5">
-                Job Snapshot Details
+                Job Details
               </h4>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200/60 text-sm">
                 <div>
-                  <span class="block text-xs font-semibold text-gray-500 mb-0.5">Email</span>
+                  <span class="block text-xs font-semibold text-gray-500 mb-0.5">Client Email</span>
                   <span class="text-gray-900 font-medium break-all">{job.email || "N/A"}</span>
                 </div>
                 <div>
-                  <span class="block text-xs font-semibold text-gray-500 mb-0.5">Phone Number</span>
+                  <span class="block text-xs font-semibold text-gray-500 mb-0.5">Client Phone Number</span>
                   <span class="text-gray-900 font-medium">{job.phone_number || "N/A"}</span>
                 </div>
                 <div class="sm:col-span-2">
-                  <span class="block text-xs font-semibold text-gray-500 mb-0.5">Address</span>
+                  <span class="block text-xs font-semibold text-gray-500 mb-0.5">Service Address</span>
                   <span class="text-gray-900 font-medium break-words">{fullAddress}</span>
                 </div>
                 <div>
