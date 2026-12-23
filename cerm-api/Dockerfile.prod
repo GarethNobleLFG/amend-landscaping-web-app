@@ -1,0 +1,34 @@
+# Stage 1: Build the Go binary
+FROM golang:1.26-alpine AS builder
+
+WORKDIR /app
+
+# Install necessary build tools
+RUN apk add --no-cache git
+
+# Download dependencies
+COPY go.mod go.sum ./
+RUN go mod download
+
+# Copy source code
+COPY . .
+
+# Build the application binary for production
+RUN CGO_ENABLED=0 GOOS=linux go build -o /app/cerm-api ./cmd/api/main.go
+
+# Stage 2: Run the binary in a minimal alpine image
+FROM alpine:3.20
+
+WORKDIR /app
+
+# Install CA certificates for outbound HTTPS requests (Supabase, Email Service, Amend API)
+RUN apk add --no-cache ca-certificates
+
+# Copy the binary from the builder stage
+COPY --from=builder /app/cerm-api /app/cerm-api
+
+# Expose the production port
+EXPOSE 8080
+
+# Command to run the binary directly
+CMD ["/app/cerm-api"]
