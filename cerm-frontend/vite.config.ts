@@ -21,6 +21,7 @@ export default defineConfig((): UserConfig => {
       },
     },
     preview: {
+      allowedHosts: true,
       headers: {
         'Cache-Control': 'public, max-age=600',
       },

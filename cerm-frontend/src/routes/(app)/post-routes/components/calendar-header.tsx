@@ -7,7 +7,7 @@ interface CalendarHeaderProps {
   teams?: Team[];
   selectedTeamId?: number | null;
   onSelectTeam$?: PropFunction<(teamId: number | null) => void>;
-  onNavigate$: (direction: "prev" | "next" | "today") => void;
+  onNavigate$: PropFunction<(direction: "prev" | "next" | "today") => void>;
 }
 
 export const CalendarHeader = component$<CalendarHeaderProps>(({

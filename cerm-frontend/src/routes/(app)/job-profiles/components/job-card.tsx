@@ -21,9 +21,9 @@ export const JobCard = component$<JobCardProps>(
     const dayLabel = daysSinceLastJob === 1 ? "1 day" : `${daysSinceLastJob} days`;
 
     return (
-      <div class="flex items-center justify-between gap-3 p-3.5 bg-white hover:bg-slate-200/80 rounded-xl transition-all group">
-        <div class="flex items-center gap-2.5 min-w-0 pr-2">
-          <span class="font-semibold text-gray-900 text-sm truncate">{profile.name}</span>
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 p-3.5 bg-white hover:bg-slate-200/80 rounded-xl transition-all group">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
+          <span class="font-semibold text-gray-900 text-sm break-words">{profile.name}</span>
 
           {isInactive && (
             <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold tracking-wide bg-slate-200 text-slate-700 whitespace-nowrap flex-shrink-0">
@@ -32,19 +32,19 @@ export const JobCard = component$<JobCardProps>(
           )}
 
           {showNoJobsBadge && (
-            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 whitespace-nowrap flex-shrink-0">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">
               This profile has not had a job scheduled for it yet
             </span>
           )}
 
           {showDaysBadge && (
-            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 whitespace-nowrap flex-shrink-0">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
               {dayLabel} since last job, and no new job dates scheduled
             </span>
           )}
         </div>
 
-        <div class="flex items-center gap-1.5 flex-shrink-0">
+        <div class="flex items-center justify-end gap-1.5 flex-shrink-0 pt-1 sm:pt-0 border-t border-slate-100 sm:border-t-0">
           {onHistory$ && (
             <button
               type="button"

@@ -90,7 +90,7 @@ export const useJobs = routeLoader$<Job[]>(async ({ cookie, redirect }) => {
     if (!res.ok) throw new Error("Failed to fetch jobs");
 
     const json = await res.json();
-    const jobs: Job[] = json.data ?? json;
+    const jobs: Job[] = json?.data ?? json;
     return jobs ?? [];
   } catch {
     throw redirect(302, "/");
@@ -120,7 +120,7 @@ export const useJobsByMonth = routeLoader$<Job[]>(async ({ cookie, redirect, url
 
     const json = await res.json();
 
-    const jobs = json.data ?? json;
+    const jobs = json?.data ?? json;
     if (!Array.isArray(jobs)) {
       return [];
     }
@@ -159,7 +159,7 @@ export const useJobsByWeekAndTeam = routeLoader$<Job[]>(async ({ cookie, redirec
     if (!res.ok) throw new Error("Failed to fetch weekly team jobs");
 
     const json = await res.json();
-    const jobs = json.data ?? json;
+    const jobs = json?.data ?? json;
     return Array.isArray(jobs) ? jobs : [];
   } catch (err) {
     console.error("Error fetching weekly team jobs:", err);
@@ -203,7 +203,7 @@ export const useCurrentWeekJobs = routeLoader$<WeeklyJob[]>(async ({ cookie, red
     if (!res.ok) throw new Error("Failed to fetch current week jobs");
 
     const json = await res.json();
-    const jobs = json.data ?? json;
+    const jobs = json?.data ?? json;
     return Array.isArray(jobs) ? jobs.map(normalizeWeeklyJob) : [];
   } catch (err) {
     console.error("Error fetching current week jobs:", err);
@@ -229,7 +229,7 @@ export const useJobById = routeLoader$<Job | null>(async ({ cookie, redirect, pa
     if (!res.ok) throw new Error("Failed to fetch job by ID");
 
     const json = await res.json();
-    const job: Job = json.data ?? json;
+    const job: Job = json?.data ?? json;
     return job ?? null;
   } catch {
     throw redirect(302, "/");

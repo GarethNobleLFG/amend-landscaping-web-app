@@ -84,7 +84,7 @@ export const CreateModal = component$<CreateModalProps>(({ formData, availableSe
             active: Boolean(activeSignal.value),
         };
 
-        notify.loading("Creating customer profile...");
+        notify.loading("Creating client profile...");
         onClose$();
 
         try {
@@ -92,7 +92,7 @@ export const CreateModal = component$<CreateModalProps>(({ formData, availableSe
             const isOk = res?.status === 200 || res?.status === 201 || res?.value?.success || res === true;
 
             if (isOk) {
-                notify.success("Customer profile created successfully!");
+                notify.success("Client profile created successfully!");
             } else {
                 notify.error(res?.value?.message || res?.message || "Please check all required fields.");
             }

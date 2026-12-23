@@ -131,7 +131,7 @@ export default component$(() => {
       {/* Top Header Bar */}
       <header class="h-16 px-4 md:px-6 flex items-center justify-between bg-transparent flex-shrink-0 z-30">
         <Link
-          href="/dashboard/"
+          href={userRole === "ADMIN" ? "/admin-dashboard/" : "/user-dashboard/"}
           class="flex items-center gap-3 text-green-700 font-bold text-xl tracking-tight cursor-pointer"
         >
           <div class="w-10 h-10 rounded-xl flex items-center justify-center overflow-hidden">

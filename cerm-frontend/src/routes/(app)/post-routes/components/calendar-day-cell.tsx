@@ -1,4 +1,4 @@
-import { component$, useSignal, $ } from "@builder.io/qwik";
+import { component$, useSignal, $, type PropFunction } from "@builder.io/qwik";
 import type { Job } from "~/hooks/job-handling";
 import type { Team } from "~/hooks/teams-handling";
 import { JobEntryPill } from "~/components/ui/job-entry-pill";
@@ -15,8 +15,8 @@ interface CalendarDayCellProps {
   deleteAction: any;
   updateCompletionAction?: any;
   unDraftAction?: any;
-  onEditJob$: (job: Job) => void;
-  onCreateJob$: (dateKey: string) => void;
+  onEditJob$: PropFunction<(job: Job) => void>;
+  onCreateJob$: PropFunction<(dateKey: string) => void>;
   gridColumnStart?: number;
 }
 

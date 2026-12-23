@@ -1,0 +1,21 @@
+FROM node:22-alpine
+
+WORKDIR /app
+
+# Install dependencies
+COPY package*.json ./
+RUN npm ci
+
+# Copy source code
+COPY . .
+
+# Bake in the production API URL at build time
+ARG PUBLIC_CERM_API_URL
+ENV PUBLIC_CERM_API_URL=$PUBLIC_CERM_API_URL
+
+# Build client and SSR preview bundle
+RUN npm run build && npm run build.preview
+
+EXPOSE 8080
+
+CMD ["npx", "vite", "preview", "--host", "0.0.0.0", "--port", "8080"]

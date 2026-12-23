@@ -95,14 +95,14 @@ export const CardDetails = component$<CardDetailsProps>((({
         </div>
         <div>
           <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2.5 sm:mb-3">
-            {isCommercial ? "Commercial Client Notes" : "Customer Submitted Notes"}
+            {isCommercial ? "Commercial Client Notes" : "Client Submitted Notes"}
           </h4>
           <div class="bg-slate-50 p-3 sm:p-4 rounded-2xl border border-slate-200/60">
             {clientNotes ? (
               <p class="text-sm text-gray-700 whitespace-pre-wrap break-words">{clientNotes}</p>
             ) : (
               <p class="text-sm text-gray-400 italic whitespace-pre-wrap break-words">
-                Customer submitted no notes.
+                Client submitted no notes.
               </p>
             )}
           </div>
