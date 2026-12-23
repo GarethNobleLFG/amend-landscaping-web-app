@@ -131,7 +131,7 @@ export default component$(() => {
       {/* Top Header Bar */}
       <header class="h-16 px-4 md:px-6 flex items-center justify-between bg-transparent flex-shrink-0 z-30">
         <Link
-          href="/dashboard/"
+          href={userRole === "ADMIN" ? "/admin-dashboard/" : "/user-dashboard/"}
           class="flex items-center gap-3 text-green-700 font-bold text-xl tracking-tight cursor-pointer"
         >
           <div class="w-10 h-10 rounded-xl flex items-center justify-center overflow-hidden">
@@ -207,10 +207,7 @@ export default component$(() => {
 
         {/* Dynamic Main Workspace Container */}
         <main class="flex-1 overflow-y-auto px-4 md:px-6 py-4 flex flex-col items-center">
-          <div
-            key={location.url.pathname}
-            class="w-full max-w-5xl pb-[calc(4rem+env(safe-area-inset-bottom)+3rem)] md:pb-6"
-          >
+          <div class="w-full max-w-5xl pb-[calc(4rem+env(safe-area-inset-bottom)+3rem)] md:pb-6">
             <Slot />
           </div>
         </main>

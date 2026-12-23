@@ -8,6 +8,8 @@ export interface TeamMembersCardProps {
 
 export const TeamMembersCard = component$<TeamMembersCardProps>(
   ({ members, teamName }) => {
+    const safeMembers = Array.isArray(members) ? members : [];
+
     return (
       <div class="w-full rounded-2xl bg-white p-4 sm:p-5">
         <div class="mb-3 flex items-center justify-between gap-2">
@@ -26,17 +28,17 @@ export const TeamMembersCard = component$<TeamMembersCardProps>(
             </span>
           </div>
           <span class="text-xs font-semibold text-slate-500 tabular-nums">
-            {members.length}
+            {safeMembers.length}
           </span>
         </div>
 
-        {members.length === 0 ? (
+        {safeMembers.length === 0 ? (
           <p class="text-sm text-slate-500">
             No other teammates assigned to your team yet.
           </p>
         ) : (
           <ul class="divide-y divide-slate-100">
-            {members.map((member) => (
+            {safeMembers.map((member) => (
               <li
                 key={`${member.name}-${member.role}`}
                 class="flex items-center justify-between gap-3 py-2.5 text-sm first:pt-0 last:pb-0"

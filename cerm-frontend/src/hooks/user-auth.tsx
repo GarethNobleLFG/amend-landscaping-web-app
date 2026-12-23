@@ -157,7 +157,7 @@ export const useTeamMembers = routeLoader$(async ({ cookie, status }) => {
     }
 
     const members: TeamMember[] = await res.json();
-    return members;
+    return Array.isArray(members) ? members : [];
   } catch {
     status(500);
     return [] as TeamMember[];
