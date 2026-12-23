@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"cerm-api/internal/dto"
 	"cerm-api/internal/model"
 )
 
@@ -17,6 +18,9 @@ type EmailRepository interface {
 	SendApprovalEmail(profile model.JobProfile, customMessage string) error
 	SendDenialEmail(profile model.JobProfile, customMessage string) error
 	SendWeeklyScheduleNotificationEmails(emails []string) error
+	SendJobCreatedEmail(payload dto.ScheduleChangeEmailDTO) error
+	SendJobEditedEmail(payload dto.ScheduleChangeEmailDTO) error
+	SendJobRemovedEmail(payload dto.ScheduleChangeEmailDTO) error
 }
 
 type httpEmailRepository struct {
@@ -33,7 +37,7 @@ func NewHTTPEmailRepository() EmailRepository {
 	return &httpEmailRepository{
 		baseURL: strings.TrimRight(baseURL, "/"),
 		httpClient: &http.Client{
-			Timeout: 10 * time.Second,
+			Timeout: 30 * time.Second,
 		},
 	}
 }
@@ -47,6 +51,10 @@ type weeklyScheduleNotificationPayload struct {
 	Emails []string `json:"emails"`
 }
 
+type scheduleChangeEmailRequestPayload struct {
+	Profile dto.ScheduleChangeEmailDTO `json:"profile"`
+}
+
 func (r *httpEmailRepository) SendApprovalEmail(profile model.JobProfile, customMessage string) error {
 	url := fmt.Sprintf("%s/api/emails/approve", r.baseURL)
 
@@ -55,33 +63,7 @@ func (r *httpEmailRepository) SendApprovalEmail(profile model.JobProfile, custom
 		CustomMessage: customMessage,
 	}
 
-	bodyBytes, err := json.Marshal(reqPayload)
-	if err != nil {
-		return fmt.Errorf("failed to marshal approval payload: %w", err)
-	}
-
-	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(bodyBytes))
-	if err != nil {
-		return fmt.Errorf("failed to create approval HTTP request: %w", err)
-	}
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := r.httpClient.Do(req)
-	if err != nil {
-		return fmt.Errorf("failed to send approval email request: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		return fmt.Errorf(
-			"email service returned non-2xx status for approval: %d — %s",
-			resp.StatusCode,
-			strings.TrimSpace(string(respBody)),
-		)
-	}
-
-	return nil
+	return r.postJSON(url, reqPayload, "approval")
 }
 
 func (r *httpEmailRepository) SendDenialEmail(profile model.JobProfile, customMessage string) error {
@@ -92,33 +74,7 @@ func (r *httpEmailRepository) SendDenialEmail(profile model.JobProfile, customMe
 		CustomMessage: customMessage,
 	}
 
-	bodyBytes, err := json.Marshal(reqPayload)
-	if err != nil {
-		return fmt.Errorf("failed to marshal denial payload: %w", err)
-	}
-
-	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(bodyBytes))
-	if err != nil {
-		return fmt.Errorf("failed to create denial HTTP request: %w", err)
-	}
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := r.httpClient.Do(req)
-	if err != nil {
-		return fmt.Errorf("failed to send denial email request: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		return fmt.Errorf(
-			"email service returned non-2xx status for denial: %d — %s",
-			resp.StatusCode,
-			strings.TrimSpace(string(respBody)),
-		)
-	}
-
-	return nil
+	return r.postJSON(url, reqPayload, "denial")
 }
 
 func (r *httpEmailRepository) SendWeeklyScheduleNotificationEmails(emails []string) error {
@@ -132,27 +88,59 @@ func (r *httpEmailRepository) SendWeeklyScheduleNotificationEmails(emails []stri
 		Emails: emails,
 	}
 
-	bodyBytes, err := json.Marshal(reqPayload)
+	return r.postJSON(url, reqPayload, "weekly schedule notification")
+}
+
+func (r *httpEmailRepository) SendJobCreatedEmail(payload dto.ScheduleChangeEmailDTO) error {
+	if len(payload.Emails) == 0 {
+		return nil
+	}
+
+	url := fmt.Sprintf("%s/api/emails/schedule-change/job-created", r.baseURL)
+	return r.postJSON(url, scheduleChangeEmailRequestPayload{Profile: payload}, "job created")
+}
+
+func (r *httpEmailRepository) SendJobEditedEmail(payload dto.ScheduleChangeEmailDTO) error {
+	if len(payload.Emails) == 0 {
+		return nil
+	}
+
+	url := fmt.Sprintf("%s/api/emails/schedule-change/job-edited", r.baseURL)
+	return r.postJSON(url, scheduleChangeEmailRequestPayload{Profile: payload}, "job edited")
+}
+
+func (r *httpEmailRepository) SendJobRemovedEmail(payload dto.ScheduleChangeEmailDTO) error {
+	if len(payload.Emails) == 0 {
+		return nil
+	}
+
+	url := fmt.Sprintf("%s/api/emails/schedule-change/job-removed", r.baseURL)
+	return r.postJSON(url, scheduleChangeEmailRequestPayload{Profile: payload}, "job removed")
+}
+
+func (r *httpEmailRepository) postJSON(url string, payload any, label string) error {
+	bodyBytes, err := json.Marshal(payload)
 	if err != nil {
-		return fmt.Errorf("failed to marshal weekly schedule notification payload: %w", err)
+		return fmt.Errorf("failed to marshal %s payload: %w", label, err)
 	}
 
 	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(bodyBytes))
 	if err != nil {
-		return fmt.Errorf("failed to create weekly schedule notification HTTP request: %w", err)
+		return fmt.Errorf("failed to create %s HTTP request: %w", label, err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := r.httpClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("failed to send weekly schedule notification request: %w", err)
+		return fmt.Errorf("failed to send %s email request: %w", label, err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 		return fmt.Errorf(
-			"email service returned non-2xx status for weekly schedule notification: %d — %s",
+			"email service returned non-2xx status for %s: %d — %s",
+			label,
 			resp.StatusCode,
 			strings.TrimSpace(string(respBody)),
 		)

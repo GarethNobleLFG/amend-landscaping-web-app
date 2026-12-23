@@ -446,12 +446,16 @@ export const useUnDraftJob = globalAction$(
     const token = cookie.get("cerm_token");
     if (!token) return fail(401, { message: "Unauthorized" });
 
+    const { id, ...payload } = data;
+
     try {
-      const res = await fetch(`${API_BASE}/api/jobs/admin/${data.id}/un-draft`, {
+      const res = await fetch(`${API_BASE}/api/jobs/admin/${id}/un-draft`, {
         method: "POST",
         headers: {
+          "Content-Type": "application/json",
           Authorization: `Bearer ${token.value}`,
         },
+        body: JSON.stringify(payload),
       });
 
       const json = await res.json().catch(() => ({}));
@@ -467,6 +471,7 @@ export const useUnDraftJob = globalAction$(
   },
   zod$({
     id: z.coerce.number(),
+    scheduled_day: z.string().optional().nullable(),
   })
 );
 

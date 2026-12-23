@@ -21,6 +21,7 @@ type UserRepository interface {
 	FindByID(ctx context.Context, id string) (*model.User, error)
 	FindAll(ctx context.Context) ([]*model.User, error)
 	GetEmailsByRoles(ctx context.Context, roles ...string) ([]string, error)
+	GetEmailsByTeamID(ctx context.Context, teamID int64) ([]string, error)
 	GetNamesAndRolesByTeamExcludingUser(ctx context.Context, teamID int, excludeUserID string) ([]UserNameRole, error)
 }
 
@@ -179,6 +180,39 @@ func (r *userRepository) GetEmailsByRoles(ctx context.Context, roles ...string) 
 	`
 
 	rows, err := r.db.QueryContext(ctx, query, pq.Array(roles))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var emails []string
+	for rows.Next() {
+		var email string
+		if err := rows.Scan(&email); err != nil {
+			return nil, err
+		}
+		emails = append(emails, email)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return emails, nil
+}
+
+func (r *userRepository) GetEmailsByTeamID(ctx context.Context, teamID int64) ([]string, error) {
+	query := `
+		SELECT email
+		FROM users
+		WHERE team_id = $1
+		  AND role <> 'INACTIVE'
+		  AND email IS NOT NULL
+		  AND email <> ''
+		ORDER BY email ASC
+	`
+
+	rows, err := r.db.QueryContext(ctx, query, teamID)
 	if err != nil {
 		return nil, err
 	}

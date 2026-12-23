@@ -10,6 +10,7 @@ import (
 type TeamRepository interface {
 	Create(ctx context.Context, team *model.Team) error
 	FindByID(ctx context.Context, id int) (*model.Team, error)
+	FindNameByID(ctx context.Context, id int) (string, error)
 	FindAll(ctx context.Context) ([]*model.Team, error)
 	Update(ctx context.Context, team *model.Team) error
 	Delete(ctx context.Context, id int) error
@@ -50,6 +51,16 @@ func (r *teamRepository) FindByID(ctx context.Context, id int) (*model.Team, err
 		return nil, err
 	}
 	return team, nil
+}
+
+func (r *teamRepository) FindNameByID(ctx context.Context, id int) (string, error) {
+	query := `SELECT name FROM teams WHERE id = $1`
+	var name string
+	err := r.db.QueryRowContext(ctx, query, id).Scan(&name)
+	if err != nil {
+		return "", err
+	}
+	return name, nil
 }
 
 func (r *teamRepository) FindAll(ctx context.Context) ([]*model.Team, error) {

@@ -19,3 +19,14 @@ func CurrentESTWeekRange(now time.Time) (time.Time, time.Time) {
 
 	return startDate, endDate
 }
+
+// IsWithinESTWeek reports whether scheduled falls inclusively within [weekStart, weekEnd]
+// using weekStart's location.
+func IsWithinESTWeek(scheduled, weekStart, weekEnd time.Time) bool {
+	if scheduled.IsZero() {
+		return false
+	}
+	loc := weekStart.Location()
+	s := scheduled.In(loc)
+	return !s.Before(weekStart) && !s.After(weekEnd)
+}

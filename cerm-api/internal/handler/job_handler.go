@@ -401,7 +401,19 @@ func (h *JobHandler) UnSetDraft(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid job ID"})
 	}
 
-	if err := h.service.UnSetDraft(c.UserContext(), id); err != nil {
+	var req struct {
+		ScheduledDay *time.Time `json:"scheduled_day"`
+	}
+	if err := c.BodyParser(&req); err != nil && len(c.Body()) > 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid request body"})
+	}
+
+	var scheduledDay time.Time
+	if req.ScheduledDay != nil {
+		scheduledDay = *req.ScheduledDay
+	}
+
+	if err := h.service.UnSetDraft(c.UserContext(), id, scheduledDay); err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 	}
 
