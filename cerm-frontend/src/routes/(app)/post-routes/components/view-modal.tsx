@@ -281,23 +281,23 @@ export const ViewModal = component$<ViewModalProps>(({
             </div>
 
             {/* Footer Actions */}
-            <div class="flex items-center justify-between pt-4 border-t border-slate-100 flex-wrap gap-3">
+            <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between pt-4 border-t border-slate-100 gap-2.5 sm:gap-3">
               <button
                 type="button"
                 onClick$={onClose$}
                 disabled={isBusy}
-                class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-gray-700 text-sm font-semibold rounded-xl transition-all cursor-pointer"
+                class="w-full sm:w-auto px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-gray-700 text-sm font-semibold rounded-xl transition-all cursor-pointer text-center"
               >
                 Close
               </button>
 
-              <div class="flex items-center gap-2.5 flex-wrap">
+              <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full sm:w-auto">
                 {!isDraft && !isCompleted && (
                   <button
                     type="button"
                     onClick$={() => (isMarkCompleteOpen.value = true)}
                     disabled={isBusy}
-                    class="px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white text-sm font-bold rounded-xl shadow-sm ring-2 ring-green-500/20 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
+                    class="w-full sm:w-auto justify-center px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white text-sm font-bold rounded-xl shadow-sm ring-2 ring-green-500/20 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
                   >
                     <span>✓ Mark Complete</span>
                   </button>
@@ -310,7 +310,7 @@ export const ViewModal = component$<ViewModalProps>(({
                     onEdit$(job);
                   }}
                   disabled={isBusy}
-                  class="px-4.5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold rounded-xl shadow-sm ring-2 ring-emerald-600/20 active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
+                  class="w-full sm:w-auto justify-center px-4.5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold rounded-xl shadow-sm ring-2 ring-emerald-600/20 active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
                 >
                   <IconEdit class="w-4 h-4" />
                   <span>Edit</span>
@@ -320,7 +320,7 @@ export const ViewModal = component$<ViewModalProps>(({
                   type="button"
                   onClick$={handleDelete}
                   disabled={isBusy}
-                  class="px-4 py-2.5 bg-red-50 hover:bg-red-100 text-red-600 text-sm font-semibold rounded-xl transition-all flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+                  class="w-full sm:w-auto justify-center px-4 py-2.5 bg-red-50 hover:bg-red-100 text-red-600 text-sm font-semibold rounded-xl transition-all flex items-center gap-2 disabled:opacity-50 cursor-pointer"
                 >
                   <IconTrash class="w-4 h-4" />
                   <span>{isDeleting.value ? "Deleting..." : "Delete Job"}</span>
