@@ -277,7 +277,7 @@ export const ApproveModal = component$<ApproveModalProps>(({
                 <p class="text-sm text-gray-500 mt-1">
                   Optional message for{" "}
                   <span class="font-semibold text-gray-800">
-                    {formData.value.email || "the customer"}
+                    {formData.value.email || "the client"}
                   </span>
                   .
                 </p>

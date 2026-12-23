@@ -224,7 +224,7 @@ export default component$(() => {
 
     const profileId = selectedProfile.value.id;
 
-    notify.loading("Deleting customer profile...");
+    notify.loading("Deleting client profile...");
     closeModal();
 
     try {
@@ -232,12 +232,12 @@ export default component$(() => {
       const isOk = res?.status === 200 || res?.value?.success;
 
       if (isOk) {
-        notify.success("Customer profile deleted successfully!");
+        notify.success("Client profile deleted successfully!");
         if (searchQuery.value.trim()) {
           await runSearch(searchQuery.value, activeTab.value, searchLimit.value, searchOffset.value);
         }
       } else {
-        notify.error(res?.value?.message || "Failed to delete customer profile.");
+        notify.error(res?.value?.message || "Failed to delete client profile.");
       }
     } catch (err) {
       console.error(err);

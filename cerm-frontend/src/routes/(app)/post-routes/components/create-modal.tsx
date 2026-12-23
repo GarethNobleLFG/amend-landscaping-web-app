@@ -49,7 +49,7 @@ export const CreateModal = component$(({
   const searchResults = useSignal<JobProfile[]>([]);
   const isSearchingProfiles = useSignal(false);
 
-  // Requested services signal, prefilled from the selected customer profile
+  // Requested services signal, prefilled from the selected client profile
   const selectedServices = useSignal<Record<string, boolean>>({});
 
   const profileSearch = useSignal("");
@@ -154,7 +154,7 @@ export const CreateModal = component$(({
   const submitJob = $(async () => {
     if (isSubmitting.value) return;
     if (!selectedProfile.value || !scheduledDayInput.value) {
-      errorMessage.value = "Customer profile and scheduled day are required.";
+      errorMessage.value = "Client profile and scheduled day are required.";
       return;
     }
 
@@ -240,7 +240,7 @@ export const CreateModal = component$(({
   const handleSubmit = $(async () => {
     if (isSubmitting.value) return;
     if (!selectedProfile.value || !scheduledDayInput.value) {
-      errorMessage.value = "Customer profile and scheduled day are required.";
+      errorMessage.value = "Client profile and scheduled day are required.";
       return;
     }
 

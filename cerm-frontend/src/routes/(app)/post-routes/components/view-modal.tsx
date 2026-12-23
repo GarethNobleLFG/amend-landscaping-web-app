@@ -252,10 +252,10 @@ export const ViewModal = component$<ViewModalProps>(({
               />
             </div>
 
-            {/* Customer Submitted Notes Section */}
+            {/* Client Submitted Notes Section */}
             <div class="mb-6">
               <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2.5">
-                Customer Submitted Notes
+                Client Submitted Notes
               </h4>
               <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/60">
                 {job.customer_submitted_notes ? (
@@ -264,7 +264,7 @@ export const ViewModal = component$<ViewModalProps>(({
                   </p>
                 ) : (
                   <p class="text-sm text-gray-400 italic whitespace-pre-wrap break-words">
-                    Customer submitted no notes.
+                    Client submitted no notes.
                   </p>
                 )}
               </div>
