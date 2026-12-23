@@ -99,7 +99,7 @@ export const ViewModal = component$<ViewModalProps>(({ profile, onClose$ }) => {
                 <div class="flex flex-col gap-5 mb-6">
                     <div class="flex flex-col gap-2.5">
                         <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400">
-                            {isCommercial ? "Company Description" : "Profile Description"}
+                            {isCommercial ? "Company Submitted Notes" : "Client Submitted Notes"}
                         </h4>
                         <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/60">
                             <p class="text-sm text-gray-700 whitespace-pre-wrap break-words">
