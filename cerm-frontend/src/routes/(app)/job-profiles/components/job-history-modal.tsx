@@ -113,11 +113,6 @@ export const JobHistoryModal = component$<JobHistoryModalProps>(({
                     >
                       {status.text}
                     </span>
-                    <span class="text-xs font-semibold text-gray-500">
-                      {job.scheduled_day
-                        ? new Date(job.scheduled_day).toLocaleDateString()
-                        : "N/A"}
-                    </span>
                   </div>
 
                   <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-white p-4 rounded-2xl border border-slate-200/60 text-sm">
