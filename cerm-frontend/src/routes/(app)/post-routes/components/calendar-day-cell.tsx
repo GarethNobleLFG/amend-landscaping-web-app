@@ -13,7 +13,6 @@ interface CalendarDayCellProps {
   jobs: Job[];
   teamsMap: Map<number, Team>;
   deleteAction: any;
-  updateAction?: any;
   updateCompletionAction?: any;
   unDraftAction?: any;
   onEditJob$: (job: Job) => void;
@@ -29,7 +28,6 @@ export const CalendarDayCell = component$<CalendarDayCellProps>(
     jobs,
     teamsMap,
     deleteAction,
-    updateAction,
     updateCompletionAction,
     unDraftAction,
     onEditJob$,
@@ -157,7 +155,6 @@ export const CalendarDayCell = component$<CalendarDayCellProps>(
             job={selectedJobForView.value}
             teamsMap={teamsMap}
             deleteAction={deleteAction}
-            updateAction={updateAction}
             updateCompletionAction={updateCompletionAction}
             unDraftAction={unDraftAction}
             onClose$={() => (selectedJobForView.value = null)}

@@ -14,7 +14,6 @@ interface ViewModalProps {
   job: Job;
   teamsMap: Map<number, Team>;
   deleteAction: any;
-  updateAction?: any;
   updateCompletionAction?: any;
   unDraftAction?: any;
   onClose$: PropFunction<() => void>;
@@ -25,7 +24,6 @@ export const ViewModal = component$<ViewModalProps>(({
   job,
   teamsMap,
   deleteAction,
-  updateAction,
   updateCompletionAction,
   unDraftAction,
   onClose$,
@@ -294,7 +292,7 @@ export const ViewModal = component$<ViewModalProps>(({
               </button>
 
               <div class="flex items-center gap-2.5 flex-wrap">
-                {!isDraft && !isCompleted && updateAction && (
+                {!isDraft && !isCompleted && (
                   <button
                     type="button"
                     onClick$={() => (isMarkCompleteOpen.value = true)}

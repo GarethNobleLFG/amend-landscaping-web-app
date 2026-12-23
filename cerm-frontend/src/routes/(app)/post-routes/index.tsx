@@ -4,7 +4,6 @@ import {
   useJobsByMonth,
   useDeleteJob,
   useCreateJob,
-  useUpdateJob,
   useUpdateSchedule,
   useUpdateCompletionDetails,
   useUnDraftJob,
@@ -26,7 +25,6 @@ export {
   useTeams,
   useDeleteJob,
   useCreateJob,
-  useUpdateJob,
   useUpdateSchedule,
   useUpdateCompletionDetails,
   useUnDraftJob,
@@ -40,7 +38,6 @@ export default component$(() => {
   const teamsLoader = useTeams();
   const deleteAction = useDeleteJob();
   const createAction = useCreateJob();
-  const updateAction = useUpdateJob();
   const updateScheduleAction = useUpdateSchedule();
   const updateCompletionDetailsAction = useUpdateCompletionDetails();
   const unDraftAction = useUnDraftJob();
@@ -168,7 +165,6 @@ export default component$(() => {
               jobs={dayJobs}
               teamsMap={teamsMap.value}
               deleteAction={deleteAction}
-              updateAction={updateAction}
               updateCompletionAction={updateCompletionDetailsAction}
               unDraftAction={unDraftAction}
               onEditJob$={(job) => {

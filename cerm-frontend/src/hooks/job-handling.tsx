@@ -286,54 +286,6 @@ export const useCreateJob = globalAction$(
   })
 );
 
-export const useUpdateJob = globalAction$(
-  async (data, { fail, cookie }) => {
-    const token = cookie.get("cerm_token");
-    if (!token) return fail(401, { message: "Unauthorized" });
-
-    const { id, ...payload } = data;
-
-    try {
-      const res = await fetch(`${API_BASE}/api/jobs/team/${id}`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token.value}`,
-        },
-        body: JSON.stringify(payload),
-      });
-
-      const json = await res.json();
-
-      if (!res.ok) {
-        return fail(res.status, { message: json.error ?? json.message ?? "Failed to update job" });
-      }
-
-      return { success: true, job: json };
-    } catch {
-      return fail(500, { message: "Network error. Please try again." });
-    }
-  },
-  zod$({
-    id: z.coerce.number(),
-    job_profile_id: z.coerce.number().optional().nullable(),
-    team_id: z.coerce.number().optional().nullable(),
-    name: z.string().optional().nullable(),
-    email: z.string().optional().nullable(),
-    phone_number: z.string().optional().nullable(),
-    address: z.string().optional().nullable(),
-    job_payout: z.coerce.number().optional().nullable(),
-    scheduled_day: z.string().min(1, "Scheduled day is required"),
-    start_time: z.string().optional().nullable(),
-    end_time: z.string().optional().nullable(),
-    notes: z.string().optional().nullable(),
-    customer_submitted_notes: z.string().optional().nullable(),
-    completed_notes: z.string().optional().nullable(),
-    services_requested: z.union([z.record(z.boolean()), z.string()]).optional().nullable(),
-    draft: z.coerce.boolean().optional().default(false),
-  })
-);
-
 export const useUpdateCompletionDetails = globalAction$(
   async (data, { fail, cookie }) => {
     const token = cookie.get("cerm_token");
