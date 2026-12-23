@@ -41,7 +41,7 @@ export const useSignUp = globalAction$(
         path: "/",
         httpOnly: true,
         secure: import.meta.env.PROD,
-        sameSite: "strict",
+        sameSite: "lax",
         maxAge: 60 * 60 * 24,
       });
 
@@ -80,7 +80,7 @@ export const useSignIn = globalAction$(
         path: "/",
         httpOnly: true,
         secure: import.meta.env.PROD,
-        sameSite: "strict",
+        sameSite: "lax",
         maxAge: 60 * 60 * 24,
       });
 
