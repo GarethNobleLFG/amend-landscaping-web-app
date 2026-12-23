@@ -19,6 +19,6 @@ export const parseServices = (raw: any): Record<string, boolean> => {
 export const getActiveServiceNames = (raw: any): string[] => {
   const parsed = parseServices(raw);
   return Object.entries(parsed)
-    .filter(([_, isEnabled]) => Boolean(isEnabled))
+    .filter(([, isEnabled]) => Boolean(isEnabled))
     .map(([serviceName]) => serviceName);
 };

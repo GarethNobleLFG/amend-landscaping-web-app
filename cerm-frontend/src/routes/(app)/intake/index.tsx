@@ -20,7 +20,6 @@ export default component$(() => {
   const profilesSignal = useUnapprovedProfiles();
   const servicesSignal = useAmendServices();
   const intakeApprovalAction = useIntakeApprovalUpdate();
-  const deleteAction = useDeleteJobProfile();
   const denyIntakeAction = useDenyIntakeProfile();
   const notify = useNotification();
 
