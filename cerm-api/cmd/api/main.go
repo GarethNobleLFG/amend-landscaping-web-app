@@ -31,7 +31,7 @@ func main() {
 	app.Use(middleware.RequestLogger())
 
 	app.Use(cors.New(cors.Config{
-		AllowOrigins:     "http://localhost:5173,http://localhost:5175,http://localhost:3000,https://cerm-frontend-prod-865450198322.us-east1.run.app",
+		AllowOrigins:     "http://localhost:5173,http://localhost:5175,http://localhost:3000,https://cerm-frontend-prod-865450198322.us-east1.run.app,https://amendportal.com",
 		AllowHeaders:     "Origin,Content-Type,Accept,Authorization",
 		AllowMethods:     "GET,POST,PUT,DELETE,OPTIONS",
 		AllowCredentials: true,
