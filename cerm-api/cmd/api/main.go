@@ -31,7 +31,7 @@ func main() {
 	app.Use(middleware.RequestLogger())
 
 	app.Use(cors.New(cors.Config{
-		AllowOrigins:     "http://localhost:5173,http://localhost:5175,http://localhost:3000,https://cerm-frontend-prod-865450198322.us-east1.run.app",
+		AllowOrigins:     "http://localhost:5173,http://localhost:5175,http://localhost:3000,https://cerm-frontend-prod-865450198322.us-east1.run.app,https://amendportal.com",
 		AllowHeaders:     "Origin,Content-Type,Accept,Authorization",
 		AllowMethods:     "GET,POST,PUT,DELETE,OPTIONS",
 		AllowCredentials: true,
@@ -48,13 +48,17 @@ func main() {
 	emailRepo := httprepo.NewHTTPEmailRepository()
 	teamRepo := repository.NewTeamRepository(db)
 	adminDashboardRepo := repository.NewAdminDashboardRepository(db)
+	supabaseHTTPRepo, err := httprepo.NewSupabaseHTTPRepo()
+	if err != nil {
+		log.Printf("Warning: Supabase HTTP repository disabled: %v", err)
+	}
 
 	// --- Services ---
 	userService := service.NewUserService(userRepo)
 	emailService := service.NewEmailService(emailRepo, userService)
 	jobProfileService := service.NewJobProfileService(jobProfileRepo, emailService)
 	teamService := service.NewTeamService(teamRepo)
-	supabaseService, err := service.NewSupabaseService()
+	supabaseService, err := service.NewSupabaseService(supabaseHTTPRepo)
 	if err != nil {
 		log.Printf("Warning: Supabase storage service disabled: %v", err)
 	}
@@ -74,6 +78,7 @@ func main() {
 	teamHandler := handler.NewTeamHandler(teamService)
 	adminDashboardHandler := handler.NewAdminDashboardHandler(adminDashboardService)
 	userDashboardHandler := handler.NewUserDashboardHandler(userDashboardService)
+	supabaseHandler := handler.NewSupabaseHandler(supabaseService)
 
 	router.SetupRoutes(
 		app,
@@ -86,6 +91,7 @@ func main() {
 		teamHandler,
 		adminDashboardHandler,
 		userDashboardHandler,
+		supabaseHandler,
 	)
 
 	log.Fatal(app.Listen(":8080"))
