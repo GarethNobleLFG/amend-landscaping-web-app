@@ -19,7 +19,7 @@ import (
 	"github.com/google/uuid"
 )
 
-const completionImageMaxAge = 24 * time.Hour // TODO: revert to 14 * 24 * time.Hour after testing
+const completionImageMaxAge = 5 * time.Minute // TODO: revert to 14 * 24 * time.Hour after testing
 
 type SupabaseService interface {
 	UploadJobCompletionImage(ctx context.Context, jobID int64, filename string, contentType string, data []byte) (string, error)
