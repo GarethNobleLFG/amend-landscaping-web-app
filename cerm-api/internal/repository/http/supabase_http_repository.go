@@ -12,6 +12,8 @@ import (
 	"time"
 )
 
+const jobObjectsPrefix = "jobs/"
+
 type StorageObjectEntry struct {
 	Name      string     `json:"name"`
 	ID        *string    `json:"id"`
@@ -20,7 +22,7 @@ type StorageObjectEntry struct {
 
 type SupabaseHTTPRepo interface {
 	UploadObject(ctx context.Context, objectPath string, contentType string, data []byte) (string, error)
-	ListObjects(ctx context.Context, prefix string, limit, offset int) ([]StorageObjectEntry, error)
+	ListObjects(ctx context.Context, limit, offset int) ([]StorageObjectEntry, error)
 	DeleteObjects(ctx context.Context, prefixes []string) error
 }
 
@@ -83,9 +85,9 @@ func (r *supabaseHTTPRepo) UploadObject(ctx context.Context, objectPath string, 
 	return fmt.Sprintf("%s/storage/v1/object/public/%s/%s", r.baseURL, r.bucket, objectPath), nil
 }
 
-func (r *supabaseHTTPRepo) ListObjects(ctx context.Context, prefix string, limit, offset int) ([]StorageObjectEntry, error) {
+func (r *supabaseHTTPRepo) ListObjects(ctx context.Context, limit, offset int) ([]StorageObjectEntry, error) {
 	payload, err := json.Marshal(map[string]any{
-		"prefix": prefix,
+		"prefix": jobObjectsPrefix,
 		"limit":  limit,
 		"offset": offset,
 	})
