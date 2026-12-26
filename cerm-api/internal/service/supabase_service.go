@@ -19,7 +19,7 @@ import (
 	"github.com/google/uuid"
 )
 
-const completionImageMaxAge = 14 * 24 * time.Hour
+const completionImageMaxAge = 24 * time.Hour
 
 type SupabaseService interface {
 	UploadJobCompletionImage(ctx context.Context, jobID int64, filename string, contentType string, data []byte) (string, error)
@@ -166,26 +166,28 @@ func (s *supabaseService) listStorageObjects(ctx context.Context, prefix string,
 	return entries, nil
 }
 
-func (s *supabaseService) collectExpiredObjects(ctx context.Context, cutoff time.Time, expired *[]string) error {
+func (s *supabaseService) collectExpiredObjects(ctx context.Context, expired *[]string) (time.Time, error) {
 	const pageSize = 500
+	cutoff := time.Now().UTC().Add(-completionImageMaxAge)
+
 	for offset := 0; ; offset += pageSize {
 		if ctx.Err() != nil {
-			return ctx.Err()
+			return cutoff, ctx.Err()
 		}
 
 		entries, err := s.listStorageObjects(ctx, "", pageSize, offset)
 		if err != nil {
-			return err
+			return cutoff, err
 		}
 		if len(entries) == 0 {
 			break
 		}
 
 		for _, e := range entries {
-			if e.Name == "" || (e.ID == nil && e.CreatedAt == nil) {
+			if e.Name == "" || e.CreatedAt == nil || (e.ID == nil && e.CreatedAt == nil) {
 				continue
 			}
-			if e.CreatedAt != nil && e.CreatedAt.Before(cutoff) {
+			if e.CreatedAt.Before(cutoff) {
 				*expired = append(*expired, e.Name)
 			}
 		}
@@ -194,7 +196,7 @@ func (s *supabaseService) collectExpiredObjects(ctx context.Context, cutoff time
 			break
 		}
 	}
-	return nil
+	return cutoff, nil
 }
 
 func (s *supabaseService) deleteStorageBatch(ctx context.Context, prefixes []string) error {
@@ -238,9 +240,9 @@ func (s *supabaseService) DeleteExpiredCompletionImages(
 		workers = 4
 	}
 
-	cutoff := time.Now().UTC().Add(-completionImageMaxAge)
 	var expired []string
-	if err := s.collectExpiredObjects(ctx, cutoff, &expired); err != nil {
+	cutoff, err := s.collectExpiredObjects(ctx, &expired)
+	if err != nil {
 		return 0, 0, err
 	}
 
