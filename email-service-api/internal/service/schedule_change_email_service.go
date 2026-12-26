@@ -141,7 +141,6 @@ func (s *ScheduleChangeEmailService) buildScheduleChangeEmail(
                 </p>
             </div>
 
-            %s
         </div>
     `,
 		utils.BookingHeader,
@@ -154,6 +153,5 @@ func (s *ScheduleChangeEmailService) buildScheduleChangeEmail(
 		servicesList,
 		html.EscapeString(dateLabel),
 		html.EscapeString(scheduledDateText),
-		utils.StandardFooter(),
 	)
 }
