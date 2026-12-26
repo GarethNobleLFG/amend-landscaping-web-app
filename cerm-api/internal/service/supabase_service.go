@@ -19,7 +19,7 @@ import (
 	"github.com/google/uuid"
 )
 
-const completionImageMaxAge = 24 * time.Hour
+const completionImageMaxAge = 24 * time.Hour // TODO: revert to 14 * 24 * time.Hour after testing
 
 type SupabaseService interface {
 	UploadJobCompletionImage(ctx context.Context, jobID int64, filename string, contentType string, data []byte) (string, error)
@@ -99,7 +99,7 @@ func (s *supabaseService) UploadJobCompletionImage(
 	}
 
 	ext := extensionForImage(filename, contentType)
-	objectPath := fmt.Sprintf("jobs/%d/%s%s", jobID, uuid.NewString(), ext)
+	objectPath := fmt.Sprintf("jobs/%s%s", uuid.NewString(), ext)
 	uploadURL := fmt.Sprintf("%s/storage/v1/object/%s/%s", s.baseURL, s.bucket, objectPath)
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, uploadURL, bytes.NewReader(data))
@@ -168,6 +168,7 @@ func (s *supabaseService) listStorageObjects(ctx context.Context, prefix string,
 
 func (s *supabaseService) collectExpiredObjects(ctx context.Context, expired *[]string) (time.Time, error) {
 	const pageSize = 500
+	const prefix = "jobs/"
 	cutoff := time.Now().UTC().Add(-completionImageMaxAge)
 
 	for offset := 0; ; offset += pageSize {
@@ -175,7 +176,7 @@ func (s *supabaseService) collectExpiredObjects(ctx context.Context, expired *[]
 			return cutoff, ctx.Err()
 		}
 
-		entries, err := s.listStorageObjects(ctx, "", pageSize, offset)
+		entries, err := s.listStorageObjects(ctx, prefix, pageSize, offset)
 		if err != nil {
 			return cutoff, err
 		}
@@ -184,11 +185,11 @@ func (s *supabaseService) collectExpiredObjects(ctx context.Context, expired *[]
 		}
 
 		for _, e := range entries {
-			if e.Name == "" || e.CreatedAt == nil || (e.ID == nil && e.CreatedAt == nil) {
+			if e.Name == "" || e.CreatedAt == nil {
 				continue
 			}
 			if e.CreatedAt.Before(cutoff) {
-				*expired = append(*expired, e.Name)
+				*expired = append(*expired, prefix+strings.TrimPrefix(e.Name, prefix))
 			}
 		}
 
