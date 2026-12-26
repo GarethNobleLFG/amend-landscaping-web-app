@@ -48,11 +48,9 @@ func (s *ScheduleNotificationEmailService) SendWeeklyScheduleNotificationEmails(
                 </p>
             </div>
 
-            %s
         </div>
     `,
 		utils.BookingHeader,
-		utils.StandardFooter(),
 	)
 
 	jobs := make([]BatchEmailJob, 0, len(emails))
