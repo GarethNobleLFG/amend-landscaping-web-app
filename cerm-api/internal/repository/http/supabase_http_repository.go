@@ -57,7 +57,8 @@ func NewSupabaseHTTPRepo() (SupabaseHTTPRepo, error) {
 }
 
 func (r *supabaseHTTPRepo) UploadObject(ctx context.Context, objectPath string, contentType string, data []byte) (string, error) {
-	uploadURL := fmt.Sprintf("%s/storage/v1/object/%s/%s", r.baseURL, r.bucket, objectPath)
+	fullPath := jobObjectsPrefix + objectPath
+	uploadURL := fmt.Sprintf("%s/storage/v1/object/%s/%s", r.baseURL, r.bucket, fullPath)
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, uploadURL, bytes.NewReader(data))
 	if err != nil {
@@ -82,7 +83,7 @@ func (r *supabaseHTTPRepo) UploadObject(ctx context.Context, objectPath string, 
 		return "", fmt.Errorf("supabase upload failed (%d): %s", resp.StatusCode, strings.TrimSpace(string(body)))
 	}
 
-	return fmt.Sprintf("%s/storage/v1/object/public/%s/%s", r.baseURL, r.bucket, objectPath), nil
+	return fmt.Sprintf("%s/storage/v1/object/public/%s/%s", r.baseURL, r.bucket, fullPath), nil
 }
 
 func (r *supabaseHTTPRepo) ListObjects(ctx context.Context, limit, offset int) ([]StorageObjectEntry, error) {
@@ -123,8 +124,13 @@ func (r *supabaseHTTPRepo) ListObjects(ctx context.Context, limit, offset int) (
 	return entries, nil
 }
 
-func (r *supabaseHTTPRepo) DeleteObjects(ctx context.Context, prefixes []string) error {
-	payload, err := json.Marshal(map[string][]string{"prefixes": prefixes})
+func (r *supabaseHTTPRepo) DeleteObjects(ctx context.Context, objectNames []string) error {
+	fullPaths := make([]string, len(objectNames))
+	for i, name := range objectNames {
+		fullPaths[i] = jobObjectsPrefix + name
+	}
+
+	payload, err := json.Marshal(map[string][]string{"prefixes": fullPaths})
 	if err != nil {
 		return err
 	}
