@@ -1,20 +1,17 @@
 package service
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
 	"log"
 	"mime"
-	"net/http"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	httprepo "cerm-api/internal/repository/http"
 
 	"github.com/google/uuid"
 )
@@ -27,39 +24,14 @@ type SupabaseService interface {
 }
 
 type supabaseService struct {
-	baseURL    string
-	serviceKey string
-	bucket     string
-	httpClient *http.Client
+	repo httprepo.SupabaseHTTPRepo
 }
 
-type storageObjectEntry struct {
-	Name      string     `json:"name"`
-	ID        *string    `json:"id"`
-	CreatedAt *time.Time `json:"created_at"`
-}
-
-func NewSupabaseService() (SupabaseService, error) {
-	baseURL := strings.TrimSpace(os.Getenv("SUPABASE_URL"))
-	serviceKey := strings.TrimSpace(os.Getenv("SUPABASE_SERVICE_ROLE_KEY"))
-	bucket := strings.TrimSpace(os.Getenv("SUPABASE_JOB_IMAGES_BUCKET"))
-
-	if baseURL == "" {
-		return nil, fmt.Errorf("SUPABASE_URL is required")
+func NewSupabaseService(repo httprepo.SupabaseHTTPRepo) (SupabaseService, error) {
+	if repo == nil {
+		return nil, fmt.Errorf("supabase http repository is required")
 	}
-	if serviceKey == "" {
-		return nil, fmt.Errorf("SUPABASE_SERVICE_ROLE_KEY is required")
-	}
-	if bucket == "" {
-		bucket = "job-completion-images"
-	}
-
-	return &supabaseService{
-		baseURL:    strings.TrimRight(baseURL, "/"),
-		serviceKey: serviceKey,
-		bucket:     bucket,
-		httpClient: &http.Client{Timeout: 30 * time.Second},
-	}, nil
+	return &supabaseService{repo: repo}, nil
 }
 
 func extensionForImage(filename string, contentType string) string {
@@ -100,70 +72,7 @@ func (s *supabaseService) UploadJobCompletionImage(
 
 	ext := extensionForImage(filename, contentType)
 	objectPath := fmt.Sprintf("jobs/%s%s", uuid.NewString(), ext)
-	uploadURL := fmt.Sprintf("%s/storage/v1/object/%s/%s", s.baseURL, s.bucket, objectPath)
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, uploadURL, bytes.NewReader(data))
-	if err != nil {
-		return "", fmt.Errorf("failed to create upload request: %w", err)
-	}
-
-	req.Header.Set("Authorization", "Bearer "+s.serviceKey)
-	req.Header.Set("apikey", s.serviceKey)
-	if contentType != "" {
-		req.Header.Set("Content-Type", contentType)
-	}
-	req.Header.Set("x-upsert", "true")
-
-	resp, err := s.httpClient.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("failed to upload image to supabase: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		return "", fmt.Errorf("supabase upload failed (%d): %s", resp.StatusCode, strings.TrimSpace(string(body)))
-	}
-
-	return fmt.Sprintf("%s/storage/v1/object/public/%s/%s", s.baseURL, s.bucket, objectPath), nil
-}
-
-func (s *supabaseService) listStorageObjects(ctx context.Context, prefix string, limit, offset int) ([]storageObjectEntry, error) {
-	payload, err := json.Marshal(map[string]any{
-		"prefix": prefix,
-		"limit":  limit,
-		"offset": offset,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	url := fmt.Sprintf("%s/storage/v1/object/list/%s", s.baseURL, s.bucket)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Set("Authorization", "Bearer "+s.serviceKey)
-	req.Header.Set("apikey", s.serviceKey)
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := s.httpClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		return nil, fmt.Errorf("supabase list failed (%d): %s", resp.StatusCode, strings.TrimSpace(string(body)))
-	}
-
-	var entries []storageObjectEntry
-	if err := json.NewDecoder(resp.Body).Decode(&entries); err != nil {
-		return nil, err
-	}
-	return entries, nil
+	return s.repo.UploadObject(ctx, objectPath, contentType, data)
 }
 
 func (s *supabaseService) collectExpiredObjects(ctx context.Context, expired *[]string) (time.Time, error) {
@@ -176,7 +85,7 @@ func (s *supabaseService) collectExpiredObjects(ctx context.Context, expired *[]
 			return cutoff, ctx.Err()
 		}
 
-		entries, err := s.listStorageObjects(ctx, prefix, pageSize, offset)
+		entries, err := s.repo.ListObjects(ctx, prefix, pageSize, offset)
 		if err != nil {
 			return cutoff, err
 		}
@@ -198,35 +107,6 @@ func (s *supabaseService) collectExpiredObjects(ctx context.Context, expired *[]
 		}
 	}
 	return cutoff, nil
-}
-
-func (s *supabaseService) deleteStorageBatch(ctx context.Context, prefixes []string) error {
-	payload, err := json.Marshal(map[string][]string{"prefixes": prefixes})
-	if err != nil {
-		return err
-	}
-
-	url := fmt.Sprintf("%s/storage/v1/object/%s", s.baseURL, s.bucket)
-	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, url, bytes.NewReader(payload))
-	if err != nil {
-		return err
-	}
-
-	req.Header.Set("Authorization", "Bearer "+s.serviceKey)
-	req.Header.Set("apikey", s.serviceKey)
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := s.httpClient.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		return fmt.Errorf("supabase delete failed (%d): %s", resp.StatusCode, strings.TrimSpace(string(body)))
-	}
-	return nil
 }
 
 func (s *supabaseService) DeleteExpiredCompletionImages(
@@ -276,7 +156,7 @@ func (s *supabaseService) DeleteExpiredCompletionImages(
 			defer wg.Done()
 			defer func() { <-sem }()
 
-			if err := s.deleteStorageBatch(ctx, paths); err != nil {
+			if err := s.repo.DeleteObjects(ctx, paths); err != nil {
 				errs.Add(1)
 				log.Printf("supabase cleanup delete failed count=%d err=%v", len(paths), err)
 				return
