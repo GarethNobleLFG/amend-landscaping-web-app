@@ -17,6 +17,7 @@ func SetupRoutes(
 	teamHandler *handler.TeamHandler,
 	adminDashboardHandler *handler.AdminDashboardHandler,
 	userDashboardHandler *handler.UserDashboardHandler,
+	supabaseHandler *handler.SupabaseHandler,
 ) {
 	// Health Check
 	app.Get("/health", func(c *fiber.Ctx) error {
@@ -34,4 +35,5 @@ func SetupRoutes(
 	RegisterTeamRoutes(app, teamHandler)
 	RegisterJobRoutes(app, jobHandler)
 	RegisterDashboardRoutes(app, adminDashboardHandler, userDashboardHandler)
+	RegisterSupabaseRoutes(app, supabaseHandler)
 }

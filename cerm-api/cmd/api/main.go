@@ -74,6 +74,7 @@ func main() {
 	teamHandler := handler.NewTeamHandler(teamService)
 	adminDashboardHandler := handler.NewAdminDashboardHandler(adminDashboardService)
 	userDashboardHandler := handler.NewUserDashboardHandler(userDashboardService)
+	supabaseHandler := handler.NewSupabaseHandler(supabaseService)
 
 	router.SetupRoutes(
 		app,
@@ -86,6 +87,7 @@ func main() {
 		teamHandler,
 		adminDashboardHandler,
 		userDashboardHandler,
+		supabaseHandler,
 	)
 
 	log.Fatal(app.Listen(":8080"))
