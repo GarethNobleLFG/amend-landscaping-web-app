@@ -6,7 +6,7 @@ import { usePrimaryColorSetting } from '../hooks/settingsHooks';
 const HEX_REGEX = /^#[0-9a-fA-F]{6}$/;
 const DEFAULT_COLOR = '#15803d';
 
-const BrandColorTab = () => {
+const WebsiteThemeTab = () => {
     const { setting, isLoading, error, getPrimaryColorSetting, updatePrimaryColorSetting } =
         usePrimaryColorSetting();
 
@@ -49,7 +49,7 @@ const BrandColorTab = () => {
         setValidationError('');
         const result = await updatePrimaryColorSetting(
             color.toLowerCase(),
-            setting?.description || 'Primary brand/UI color used for SSR theme variables'
+            setting?.description || 'Primary website/UI color used for SSR theme variables'
         );
         setIsSaving(false);
 
@@ -69,7 +69,7 @@ const BrandColorTab = () => {
             <div className="flex justify-between items-center">
                 <div>
                     <h2 className="text-2xl font-bold flex items-center gap-2">
-                        <Palette className="text-[var(--color-primary-600)]" /> Wesbite Theme
+                        <Palette className="text-[var(--color-primary-600)]" /> Website Theme
                     </h2>
                     <p className="text-gray-500 text-sm">
                         Select the primary color used across the site theme.
@@ -136,4 +136,4 @@ const BrandColorTab = () => {
     );
 };
 
-export default BrandColorTab;
+export default WebsiteThemeTab;

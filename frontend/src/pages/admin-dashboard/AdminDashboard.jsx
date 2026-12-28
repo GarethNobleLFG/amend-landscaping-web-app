@@ -11,7 +11,7 @@ import ServicesTab from '../../components/ServicesCard';
 import ImageRegistryTab from '../../components/ImageRegistryTab';
 import LandingImagesTab from '../../components/LandingImagesTab';
 import TestimoniesTab from '../../components/TestimoniesTab';
-import BrandColorTab from '../../components/WebsiteThemeTab';
+import WebsiteThemeTab from '../../components/WebsiteThemeTab';
 import SessionExpiredModal from '../../components/SessionExpiredModal';
 import { useSessionExpired } from '../../hooks/useSessionExpired';
 import FeedbackTab from '../../components/FeedbackTab';
@@ -63,7 +63,7 @@ const AdminDashboard = () => {
     const archivedAppointments = appointments.filter(app => app.is_archived);
     const pendingAppointments = appointments.filter(app => !app.approved && !app.is_archived);
     const approvedAppointments = appointments.filter(app => app.approved && !app.is_archived);
-    
+
     const displayedAppointments =
         activeTab === 'pending' ? pendingAppointments :
             activeTab === 'approved' ? approvedAppointments :
@@ -191,8 +191,8 @@ const AdminDashboard = () => {
                     <ImageRegistryTab />
                 ) : activeTab === 'testimonies' ? (
                     <TestimoniesTab />
-                ) : activeTab === 'brand-color' ? (
-                    <BrandColorTab />
+                ) : activeTab === 'website-theme' ? (
+                    <WebsiteThemeTab />
                 ) : activeTab === 'feedback' ? (
                     <FeedbackTab onRefresh={fetchAllFeedback} />
                 ) : activeTab === 'contacts' ? (
