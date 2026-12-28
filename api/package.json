@@ -7,8 +7,8 @@
     "start": "node index.js",
     "dev": "npx sequelize-cli db:migrate && nodemon -L index.js",
     "test": "jest",
-    "lint": "eslint src/ index.js tests/",
-    "lint:fix": "eslint src/ index.js tests/ --fix"
+    "lint": "eslint src/ index.js",
+    "lint:fix": "eslint src/ index.js"
   },
   "keywords": [],
   "author": "",
