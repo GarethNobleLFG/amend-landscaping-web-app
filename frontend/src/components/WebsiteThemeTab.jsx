@@ -69,7 +69,7 @@ const BrandColorTab = () => {
             <div className="flex justify-between items-center">
                 <div>
                     <h2 className="text-2xl font-bold flex items-center gap-2">
-                        <Palette className="text-[var(--color-primary-600)]" /> Brand Color
+                        <Palette className="text-[var(--color-primary-600)]" /> Wesbite Theme
                     </h2>
                     <p className="text-gray-500 text-sm">
                         Select the primary color used across the site theme.

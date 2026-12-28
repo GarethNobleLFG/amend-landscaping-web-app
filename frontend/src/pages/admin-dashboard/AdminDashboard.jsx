@@ -11,7 +11,7 @@ import ServicesTab from '../../components/ServicesCard';
 import ImageRegistryTab from '../../components/ImageRegistryTab';
 import LandingImagesTab from '../../components/LandingImagesTab';
 import TestimoniesTab from '../../components/TestimoniesTab';
-import BrandColorTab from '../../components/BrandColorTab';
+import BrandColorTab from '../../components/WebsiteThemeTab';
 import SessionExpiredModal from '../../components/SessionExpiredModal';
 import { useSessionExpired } from '../../hooks/useSessionExpired';
 import FeedbackTab from '../../components/FeedbackTab';
@@ -160,7 +160,7 @@ const AdminDashboard = () => {
                             { id: 'landing', icon: LayoutDashboard, label: 'Pages' },
                             { id: 'testimonies', icon: MessageSquare, label: 'Testimonies' },
                             { id: 'registry', icon: ImageIcon, label: 'Image Registry' },
-                            { id: 'brand-color', icon: Palette, label: 'Brand Color' }
+                            { id: 'website-theme', icon: Palette, label: 'Website Theme' }
                         ].map((tab) => (
                             <button
                                 key={tab.id}
