@@ -6,7 +6,40 @@ import {
     useMarkFeedbackAsRead
 } from '../hooks/feedbackHooks';
 
-function FeedbackTab({ onRefresh }) { 
+function ExpandableMessage({ message }) {
+    const [isExpanded, setIsExpanded] = useState(false);
+    const isLong = message.length > 120;
+
+    return (
+        <div className="min-w-0">
+            <div
+                className={`whitespace-pre-wrap break-words text-gray-700 transition-all duration-300 ${
+                    !isExpanded ? 'line-clamp-2' : ''
+                }`}
+            >
+                {message}
+            </div>
+            {isLong && (
+                <button
+                    type="button"
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        setIsExpanded(!isExpanded);
+                    }}
+                    className="mt-1 flex items-center gap-1 text-[10px] font-black text-green-700 hover:text-green-800 transition-colors uppercase tracking-widest"
+                >
+                    {isExpanded ? (
+                        <>Show Less <ChevronUp className="w-3 h-3" /></>
+                    ) : (
+                        <>Read More <ChevronDown className="w-3 h-3" /></>
+                    )}
+                </button>
+            )}
+        </div>
+    );
+}
+
+function FeedbackTab({ onRefresh }) {
     const {
         feedback,
         fetchFeedback,
@@ -25,9 +58,7 @@ function FeedbackTab({ onRefresh }) {
     }, [fetchFeedback]);
 
     const handleDelete = async (id) => {
-        const confirmed = window.confirm(
-            'Delete this feedback entry?'
-        );
+        const confirmed = window.confirm('Delete this feedback entry?');
 
         if (!confirmed) return;
 
@@ -36,8 +67,7 @@ function FeedbackTab({ onRefresh }) {
         if (result.success) {
             fetchFeedback();
             if (onRefresh) onRefresh();
-        }
-        else {
+        } else {
             alert(result.error || 'Failed to delete feedback');
         }
     };
@@ -60,31 +90,6 @@ function FeedbackTab({ onRefresh }) {
         );
     }
 
-    const ExpandableMessage = ({ message }) => {
-        const [isExpanded, setIsExpanded] = useState(false);
-        const isLong = message.length > 120;
-
-        return (
-            <div className="max-w-xl">
-                <div className={`whitespace-pre-wrap break-words text-gray-700 transition-all duration-300 ${!isExpanded ? 'line-clamp-2' : ''}`}>
-                    {message}
-                </div>
-                {isLong && (
-                    <button
-                        onClick={() => setIsExpanded(!isExpanded)}
-                        className="mt-1 flex items-center gap-1 text-[10px] font-black text-green-700 hover:text-green-800 transition-colors uppercase tracking-widest"
-                    >
-                        {isExpanded ? (
-                            <>Show Less <ChevronUp className="w-3 h-3" /></>
-                        ) : (
-                            <>Read More <ChevronDown className="w-3 h-3" /></>
-                        )}
-                    </button>
-                )}
-            </div>
-        );
-    };
-
     return (
         <div className="bg-white rounded-3xl border border-gray-200 shadow-sm overflow-hidden">
             <div className="px-6 py-5 border-b border-gray-200">
@@ -96,24 +101,22 @@ function FeedbackTab({ onRefresh }) {
 
             {feedback.length === 0 ? (
                 <div className="py-16 text-center">
-                    <p className="text-gray-500">
-                        No feedback submissions yet.
-                    </p>
+                    <p className="text-gray-500">No feedback submissions yet.</p>
                 </div>
             ) : (
-                <table className="w-full">
+                <table className="w-full table-fixed">
                     <thead className="bg-gray-50">
                         <tr>
-                            <th className="text-left px-6 py-4 font-semibold">
+                            <th className="w-[24%] text-left px-4 py-4 font-semibold">
                                 Email
                             </th>
-                            <th className="text-left px-6 py-4 font-semibold">
+                            <th className="w-[42%] text-left px-4 py-4 font-semibold">
                                 Message
                             </th>
-                            <th className="text-left px-6 py-4 font-semibold">
+                            <th className="w-[18%] text-left px-4 py-4 font-semibold">
                                 Submitted
                             </th>
-                            <th className="text-center px-6 py-4 font-semibold">
+                            <th className="w-[16%] text-center px-4 py-4 font-semibold">
                                 Actions
                             </th>
                         </tr>
@@ -123,56 +126,64 @@ function FeedbackTab({ onRefresh }) {
                         {feedback.map((item) => (
                             <tr
                                 key={item.id}
-                                // Clicking the row marks it as read (if not already)
                                 onClick={() => handleMarkAsRead(item.id, item.is_read)}
-                                className={`border-t border-gray-100 transition-colors cursor-pointer ${item.is_read
-                                    ? 'bg-gray-50/50 hover:bg-gray-100/50' // Muted background for read
-                                    : 'bg-white hover:bg-green-50/30'      // Clean white for unread
-                                    }`}
+                                className={`border-t border-gray-100 transition-colors cursor-pointer ${
+                                    item.is_read
+                                        ? 'bg-gray-50/50 hover:bg-gray-100/50'
+                                        : 'bg-white hover:bg-green-50/30'
+                                }`}
                             >
-                                <td className="px-6 py-4">
-                                    <div className="flex items-center gap-3">
-                                        {/* The Glowing Dot */}
+                                <td className="px-4 py-4 align-top">
+                                    <div className="flex items-center gap-2.5 min-w-0">
                                         {!item.is_read && (
-                                            <div className="relative flex h-3 w-3">
+                                            <div className="relative flex h-3 w-3 shrink-0">
                                                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
                                                 <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
                                             </div>
                                         )}
-                                        <span className={`font-medium ${item.is_read ? 'text-gray-500' : 'text-gray-900'}`}>
+                                        <span
+                                            title={item.email}
+                                            className={`truncate font-medium ${
+                                                item.is_read ? 'text-gray-500' : 'text-gray-900'
+                                            }`}
+                                        >
                                             {item.email}
                                         </span>
                                     </div>
                                 </td>
 
-                                <td className={`px-6 py-4 ${item.is_read ? 'opacity-60' : 'opacity-100'}`}>
+                                <td
+                                    className={`px-4 py-4 align-top ${
+                                        item.is_read ? 'opacity-60' : 'opacity-100'
+                                    }`}
+                                >
                                     <ExpandableMessage message={item.message} />
                                 </td>
 
-                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                <td className="px-4 py-4 align-top text-sm text-gray-500 break-words">
                                     {new Date(item.createdAt).toLocaleString()}
                                 </td>
 
-                                <td className="px-6 py-4 text-center">
-                                    <div className="flex items-center justify-center gap-2">
-                                        {/* Optional Status Icon */}
+                                <td className="px-4 py-4 align-top text-center">
+                                    <div className="flex items-center justify-center gap-1.5">
                                         {item.is_read ? (
-                                            <span className="text-gray-400 flex items-center gap-1 text-xs font-bold uppercase tracking-tighter">
-                                                <CheckCircle2 className="w-4 h-4" /> Read
+                                            <span className="text-gray-400 inline-flex items-center gap-1 text-xs font-bold uppercase tracking-tighter">
+                                                <CheckCircle2 className="w-4 h-4 shrink-0" /> Read
                                             </span>
                                         ) : (
-                                            <span className="text-green-600 flex items-center gap-1 text-xs font-bold uppercase tracking-tighter">
+                                            <span className="text-green-600 text-xs font-bold uppercase tracking-tighter">
                                                 New
                                             </span>
                                         )}
 
                                         <button
+                                            type="button"
                                             onClick={(e) => {
-                                                e.stopPropagation(); // Prevents marking as read when deleting
+                                                e.stopPropagation();
                                                 handleDelete(item.id);
                                             }}
                                             disabled={deleting}
-                                            className="ml-2 inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition"
+                                            className="inline-flex items-center justify-center p-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition"
                                         >
                                             <Trash2 className="w-4 h-4" />
                                         </button>

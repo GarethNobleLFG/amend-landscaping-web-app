@@ -58,6 +58,8 @@ const AdminDashboard = () => {
     }, [navigate]);
 
     const unreadFeedbackCount = feedback.filter((f) => !f.is_read).length;
+    const feedbackTab = SECONDARY_TABS[0];
+    const FeedbackIcon = feedbackTab.icon;
 
     return (
         <div className="min-h-screen bg-[#F8FAFC]">
@@ -83,46 +85,60 @@ const AdminDashboard = () => {
                 </div>
             </div>
 
-            <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+            <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7">
                 <motion.div
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="mb-8"
+                    className="relative z-0 mb-4"
                 >
                     <h1 className="text-4xl font-bold text-gray-900 flex items-center gap-3">
-                        <ClipboardList className="w-8 h-8 text-green-500" />
                         Website Management
                     </h1>
-                    <p className="mt-3 text-lg text-gray-600 max-w-2xl font-medium">
+                    <p className="mt-2 text-lg text-gray-600 max-w-2xl font-medium">
                         Centralized portal to manage your website.
                     </p>
                 </motion.div>
 
                 {/* Tabs */}
-                <div className="flex items-center justify-start gap-x-1 md:gap-x-2 mb-8 border-b border-gray-200 pb-2 overflow-x-auto">
-                    {SECONDARY_TABS.map((tab) => (
-                        <button
-                            key={tab.id}
-                            onClick={() => setActiveTab(tab.id)}
-                            title={tab.label}
-                            className={`p-2 rounded-lg flex items-center gap-2 transition-all relative whitespace-nowrap ${
-                                activeTab === tab.id
+                <div className="relative z-20 flex items-center gap-x-1 md:gap-x-2 mb-6 border-b border-gray-200 pt-3 pb-2">
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab(feedbackTab.id)}
+                        title={feedbackTab.label}
+                        className={`px-2.5 py-2.5 rounded-lg flex items-center gap-2 transition-all relative shrink-0 whitespace-nowrap ${activeTab === feedbackTab.id
+                            ? 'bg-green-50 text-green-700 shadow-sm'
+                            : 'text-gray-400 hover:text-gray-600 hover:bg-gray-50'
+                            }`}
+                    >
+                        <FeedbackIcon className="w-5 h-5" />
+                        {unreadFeedbackCount > 0 && (
+                            <span className="absolute -top-2 -right-2 z-30 flex h-5 min-w-5 pointer-events-none">
+                                <span className="animate-ping absolute inset-0 z-0 rounded-full bg-red-400 opacity-75"></span>
+                                <span className="relative z-10 inline-flex rounded-full h-5 min-w-5 px-1 bg-red-500 text-[11px] items-center justify-center text-white font-black leading-none">
+                                    {unreadFeedbackCount}
+                                </span>
+                            </span>
+                        )}
+                        <span className="hidden xl:inline text-sm font-semibold">{feedbackTab.label}</span>
+                    </button>
+
+                    <div className="flex items-center gap-x-1 md:gap-x-2 overflow-x-auto py-1">
+                        {SECONDARY_TABS.slice(1).map((tab) => (
+                            <button
+                                key={tab.id}
+                                type="button"
+                                onClick={() => setActiveTab(tab.id)}
+                                title={tab.label}
+                                className={`px-2.5 py-2.5 rounded-lg flex items-center gap-2 transition-all relative whitespace-nowrap ${activeTab === tab.id
                                     ? 'bg-green-50 text-green-700 shadow-sm'
                                     : 'text-gray-400 hover:text-gray-600 hover:bg-gray-50'
-                            }`}
-                        >
-                            <tab.icon className="w-5 h-5" />
-                            {tab.id === 'feedback' && unreadFeedbackCount > 0 && (
-                                <span className="absolute -top-1 -right-1 flex h-4 w-4">
-                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                                    <span className="relative inline-flex rounded-full h-4 w-4 bg-red-500 text-[10px] items-center justify-center text-white font-black">
-                                        {unreadFeedbackCount}
-                                    </span>
-                                </span>
-                            )}
-                            <span className="hidden xl:inline text-sm font-semibold">{tab.label}</span>
-                        </button>
-                    ))}
+                                    }`}
+                            >
+                                <tab.icon className="w-5 h-5" />
+                                <span className="hidden xl:inline text-sm font-semibold">{tab.label}</span>
+                            </button>
+                        ))}
+                    </div>
                 </div>
 
                 {activeTab === 'services' ? (
