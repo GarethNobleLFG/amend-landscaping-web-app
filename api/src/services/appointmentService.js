@@ -25,7 +25,7 @@ const mapAppointmentToJobProfile = (appointment) => {
         ...(scheduledDate ? { scheduled_date: scheduledDate } : {}),
         description: raw.description ?? null,
         approved: Boolean(raw.approved),
-        active: !Boolean(raw.is_archived),
+        active: !raw.is_archived,
         is_commercial: Boolean(raw.is_commercial),
         is_seen: Boolean(raw.is_seen),
         referral_info: raw.referral_info ?? null,
