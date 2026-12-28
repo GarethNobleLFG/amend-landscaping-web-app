@@ -174,7 +174,7 @@ export default function Booking() {
     const isEmpty = total === 0;
 
     return (
-        <div className="relative min-h-screen bg-gray-50 text-gray-800 font-sans selection:bg-green-200 py-12 px-4 sm:px-6 flex flex-col items-center overflow-hidden">
+        <div className="relative min-h-screen bg-gray-50 text-gray-800 font-sans selection:bg-[var(--color-primary-200)] py-12 px-4 sm:px-6 flex flex-col items-center overflow-hidden">
 
             <Helmet>
                 <title>Get a Quote | Professional Lawn Care Fort Wayne</title>
@@ -185,7 +185,7 @@ export default function Booking() {
             <div className="absolute top-3 left-3 sm:top-6 sm:left-6 z-50">
                 <button
                     onClick={() => navigate('/')}
-                    className="flex items-center gap-2 bg-white/90 backdrop-blur-md text-gray-700 font-bold px-3 py-2 sm:px-4 sm:py-3 rounded-xl shadow-lg border border-gray-100 hover:bg-green-50 hover:text-green-700 transition-all hover:-translate-x-1"
+                    className="flex items-center gap-2 bg-white/90 backdrop-blur-md text-gray-700 font-bold px-3 py-2 sm:px-4 sm:py-3 rounded-xl shadow-lg border border-gray-100 hover:bg-[var(--color-primary-50)] hover:text-[var(--color-primary-700)] transition-all hover:-translate-x-1"
                 >
                     <ArrowLeft className="w-5 h-5" />
                     <span className="hidden sm:inline">
@@ -196,7 +196,7 @@ export default function Booking() {
 
             {/* Background Image Collage */}
             <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden">
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full bg-green-100/50 rounded-full blur-[140px] z-0"></div>
+                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full bg-[var(--color-primary-100)]/50 rounded-full blur-[140px] z-0"></div>
 
                 <AnimatePresence mode="popLayout">
                     {!isEmpty && [
@@ -232,7 +232,7 @@ export default function Booking() {
 
             {/* Header */}
             <div className="relative z-20 max-w-3xl w-full mb-12 text-center">
-                <div className="flex items-center justify-center gap-2 text-2xl font-black text-green-800 tracking-tight mb-8 select-none">
+                <div className="flex items-center justify-center gap-2 text-2xl font-black text-[var(--color-primary-800)] tracking-tight mb-8 select-none">
                     Amend {isCommercial ? 'Landscaping Commercial' : 'Landscaping'}
                 </div>
 
@@ -248,14 +248,14 @@ export default function Booking() {
 
                 {/* Progress Bar */}
                 <div className="flex items-center justify-center gap-4 mt-8 max-w-md mx-auto">
-                    <div className={`h-2 rounded-full flex-1 transition-colors duration-500 shadow-sm ${step >= 1 ? 'bg-green-500' : 'bg-white border border-gray-200'}`}></div>
-                    <div className={`h-2 rounded-full flex-1 transition-colors duration-500 shadow-sm ${step >= 2 ? 'bg-green-500' : 'bg-white border border-gray-200'}`}></div>
+                    <div className={`h-2 rounded-full flex-1 transition-colors duration-500 shadow-sm ${step >= 1 ? 'bg-[var(--color-primary-500)]' : 'bg-white border border-gray-200'}`}></div>
+                    <div className={`h-2 rounded-full flex-1 transition-colors duration-500 shadow-sm ${step >= 2 ? 'bg-[var(--color-primary-500)]' : 'bg-white border border-gray-200'}`}></div>
                 </div>
                 <div className="flex justify-between max-w-md mx-auto mt-2 text-sm font-bold text-gray-500">
-                    <span className={step >= 1 ? 'text-green-700' : ''}>
+                    <span className={step >= 1 ? 'text-[var(--color-primary-700)]' : ''}>
                         {isCommercial ? '1. Requirements' : '1. Services'}
                     </span>
-                    <span className={step >= 2 ? 'text-green-700' : ''}>
+                    <span className={step >= 2 ? 'text-[var(--color-primary-700)]' : ''}>
                         {isCommercial ? '2. Company Details' : '2. Details'}
                     </span>
                 </div>
@@ -275,7 +275,7 @@ export default function Booking() {
                     {step === 1 && (
                         <motionElement.div key="step1" variants={stepVariants} initial="hidden" animate="visible" exit="exit" className="flex flex-col h-full">
                             <div className="flex items-center gap-3 mb-8">
-                                <Sparkles className="w-8 h-8 text-green-500" />
+                                <Sparkles className="w-8 h-8 text-[var(--color-primary-500)]" />
                                 <h2 className="text-3xl font-bold text-gray-900">
                                     {isCommercial ? 'Select desired service programs' : 'What does your yard need?'}
                                 </h2>
@@ -283,7 +283,7 @@ export default function Booking() {
 
                             {servicesLoading ? (
                                 <div className="flex justify-center py-20">
-                                    <div className="w-12 h-12 border-4 border-green-200 border-t-green-600 rounded-full animate-spin"></div>
+                                    <div className="w-12 h-12 border-4 border-[var(--color-primary-200)] border-t-[var(--color-primary-600)] rounded-full animate-spin"></div>
                                 </div>
                             ) : servicesError ? (
                                 <div className="mb-8 p-4 bg-red-50 text-red-700 border border-red-200 rounded-xl font-bold text-center">
@@ -303,13 +303,13 @@ export default function Booking() {
                                             <div
                                                 key={service.id}
                                                 onClick={() => handleServiceToggle(service.name)}
-                                                className={`cursor-pointer p-5 rounded-2xl border-2 transition-all duration-300 flex items-center justify-between ${isSelected ? 'border-green-500 bg-green-50' : 'border-gray-100 hover:border-green-200 hover:bg-white bg-white/50'
+                                                className={`cursor-pointer p-5 rounded-2xl border-2 transition-all duration-300 flex items-center justify-between ${isSelected ? 'border-[var(--color-primary-500)] bg-[var(--color-primary-50)]' : 'border-gray-100 hover:border-[var(--color-primary-200)] hover:bg-white bg-white/50'
                                                     }`}
                                             >
                                                 <div className="flex flex-col text-left gap-1 pr-4">
-                                                    <span className={`font-bold leading-tight ${isSelected ? 'text-green-800' : 'text-gray-700'}`}>{service.name}</span>
+                                                    <span className={`font-bold leading-tight ${isSelected ? 'text-[var(--color-primary-800)]' : 'text-gray-700'}`}>{service.name}</span>
                                                 </div>
-                                                <div className={`w-6 h-6 rounded-full border-2 flex-shrink-0 flex items-center justify-center transition-colors ${isSelected ? 'bg-green-500 border-green-500 text-white' : 'border-gray-300'
+                                                <div className={`w-6 h-6 rounded-full border-2 flex-shrink-0 flex items-center justify-center transition-colors ${isSelected ? 'bg-[var(--color-primary-500)] border-[var(--color-primary-500)] text-white' : 'border-gray-300'
                                                     }`}>
                                                     {isSelected && <Check className="w-4 h-4" />}
                                                 </div>
@@ -328,7 +328,7 @@ export default function Booking() {
                                     value={formData.description}
                                     onChange={handleInputChange}
                                     rows="4"
-                                    className="w-full bg-white/80 border border-gray-200 rounded-xl p-4 text-gray-800 focus:outline-none focus:ring-2 focus:ring-green-500/50 focus:border-green-500 transition-all resize-none"
+                                    className="w-full bg-white/80 border border-gray-200 rounded-xl p-4 text-gray-800 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-500)]/50 focus:border-[var(--color-primary-500)] transition-all resize-none"
                                     placeholder={isCommercial
                                         ? "E.g., Office park with 3 green belts. Requesting bi-weekly maintenance schedules and winterizations."
                                         : "E.g., I have a large oak tree that needs structural pruning, and the front flower beds need fresh mulch."}
@@ -338,7 +338,7 @@ export default function Booking() {
                             <button
                                 onClick={nextStep}
                                 disabled={formData.servicesRequested.length === 0 || servicesLoading}
-                                className="mt-auto w-full flex items-center justify-center gap-2 bg-green-700 disabled:bg-gray-300 text-white px-8 py-4 rounded-xl font-bold text-lg hover:bg-green-600 disabled:hover:bg-gray-300 transition-colors shadow-lg"
+                                className="mt-auto w-full flex items-center justify-center gap-2 bg-[var(--color-primary-700)] disabled:bg-gray-300 text-white px-8 py-4 rounded-xl font-bold text-lg hover:bg-[var(--color-primary-600)] disabled:hover:bg-gray-300 transition-colors shadow-lg"
                             >
                                 Next: {isCommercial ? 'Company & Rep Details' : 'Personal Details'} <ArrowRight className="w-5 h-5" />
                             </button>
@@ -349,7 +349,7 @@ export default function Booking() {
                     {step === 2 && (
                         <motionElement.form key="step2" onSubmit={handleSubmit} variants={stepVariants} initial="hidden" animate="visible" exit="exit" className="flex flex-col h-full">
                             <div className="flex items-center gap-3 mb-8">
-                                <User className="w-8 h-8 text-green-500" />
+                                <User className="w-8 h-8 text-[var(--color-primary-500)]" />
                                 <h2 className="text-3xl font-bold text-gray-900">
                                     {isCommercial ? 'Company & Rep Details' : 'Your Information'}
                                 </h2>
@@ -367,7 +367,7 @@ export default function Booking() {
                                             name="name"
                                             value={formData.name}
                                             onChange={handleInputChange}
-                                            className="w-full bg-white/80 border border-gray-200 rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-green-500/50 transition-all font-medium"
+                                            className="w-full bg-white/80 border border-gray-200 rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-500)]/50 transition-all font-medium"
                                             placeholder={isCommercial ? "Amend Landscaping LLC" : "John Doe"}
                                         />
                                     </div>
@@ -383,7 +383,7 @@ export default function Booking() {
                                             onChange={handleInputChange}
                                             pattern="\+\d \(\d{3}\) \d{3}-\d{4}"
                                             maxLength="17"
-                                            className="w-full bg-white/80 border border-gray-200 rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-green-500/50 transition-all font-medium"
+                                            className="w-full bg-white/80 border border-gray-200 rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-500)]/50 transition-all font-medium"
                                             placeholder="+1 (555) 123-4567"
                                         />
                                     </div>
@@ -399,12 +399,12 @@ export default function Booking() {
                                         name="email"
                                         value={formData.email}
                                         onChange={handleInputChange}
-                                        className="w-full bg-white/80 border border-gray-200 rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-green-500/50 transition-all font-medium"
+                                        className="w-full bg-white/80 border border-gray-200 rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-500)]/50 transition-all font-medium"
                                         placeholder={isCommercial ? "facilities@corporate.com" : "john@example.com"}
                                     />
                                 </div>
 
-                                <div className="pt-4 pb-2 flex items-center gap-2 text-green-700 font-bold border-b border-gray-100">
+                                <div className="pt-4 pb-2 flex items-center gap-2 text-[var(--color-primary-700)] font-bold border-b border-gray-100">
                                     <MapPin className="w-5 h-5" /> {isCommercial ? 'Commercial Site Address' : 'Service Address'}
                                 </div>
 
@@ -418,7 +418,7 @@ export default function Booking() {
                                         name="address"
                                         value={formData.address}
                                         onChange={handleInputChange}
-                                        className="w-full bg-white/80 border border-gray-200 rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-green-500/50 transition-all font-medium"
+                                        className="w-full bg-white/80 border border-gray-200 rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-500)]/50 transition-all font-medium"
                                         placeholder={isCommercial ? "100 Corporate Parkway, Suite 200" : "123 Oak Street"}
                                     />
                                 </div>
@@ -426,7 +426,7 @@ export default function Booking() {
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                                     <div className="md:col-span-1">
                                         <label className="block text-sm font-bold text-gray-700 mb-2">City *</label>
-                                        <input required type="text" name="city" value={formData.city} onChange={handleInputChange} className="w-full bg-white/80 border border-gray-200 rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-green-500/50 transition-all font-medium" placeholder="Springfield" />
+                                        <input required type="text" name="city" value={formData.city} onChange={handleInputChange} className="w-full bg-white/80 border border-gray-200 rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-500)]/50 transition-all font-medium" placeholder="Springfield" />
                                     </div>
                                     <div>
                                         <label className="block text-sm font-bold text-gray-700 mb-2">State *</label>
@@ -438,13 +438,13 @@ export default function Booking() {
                                             onChange={handleInputChange}
                                             pattern="[A-Z]{2}"
                                             maxLength="2"
-                                            className="w-full bg-white/80 border border-gray-200 rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-green-500/50 transition-all font-medium"
+                                            className="w-full bg-white/80 border border-gray-200 rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-500)]/50 transition-all font-medium"
                                             placeholder="IL"
                                         />
                                     </div>
                                     <div>
                                         <label className="block text-sm font-bold text-gray-700 mb-2">Zip Code *</label>
-                                        <input required type="text" name="zip" value={formData.zip} onChange={handleInputChange} className="w-full bg-white/80 border border-gray-200 rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-green-500/50 transition-all font-medium" placeholder="62701" />
+                                        <input required type="text" name="zip" value={formData.zip} onChange={handleInputChange} className="w-full bg-white/80 border border-gray-200 rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-500)]/50 transition-all font-medium" placeholder="62701" />
                                     </div>
                                 </div>
 
@@ -457,7 +457,7 @@ export default function Booking() {
                                         name="referralSelection"
                                         value={formData.referralSelection}
                                         onChange={handleInputChange}
-                                        className="w-full bg-white/80 border border-gray-200 rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-green-500/50 transition-all font-medium appearance-none"
+                                        className="w-full bg-white/80 border border-gray-200 rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-500)]/50 transition-all font-medium appearance-none"
                                     >
                                         <option value="">Select an option</option>
                                         <option value="Customer found through Google Search">Google Search</option>
@@ -485,7 +485,7 @@ export default function Booking() {
                                                 name="referralCustom"
                                                 value={formData.referralCustom || ''}
                                                 onChange={handleInputChange}
-                                                className="w-full bg-white/80 border border-gray-200 rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-green-500/50 transition-all font-medium"
+                                                className="w-full bg-white/80 border border-gray-200 rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-500)]/50 transition-all font-medium"
                                                 placeholder="Name of friend or neighbor..."
                                             />
                                         </motion.div>
@@ -506,7 +506,7 @@ export default function Booking() {
                                                 name="referralCustom"
                                                 value={formData.referralCustom || ''}
                                                 onChange={handleInputChange}
-                                                className="w-full bg-white/80 border border-gray-200 rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-green-500/50 transition-all font-medium"
+                                                className="w-full bg-white/80 border border-gray-200 rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-500)]/50 transition-all font-medium"
                                                 placeholder="e.g. Nextdoor, Flyer downstairs, etc."
                                             />
                                         </motion.div>
@@ -522,7 +522,7 @@ export default function Booking() {
                                 <button
                                     type="submit"
                                     disabled={isLoading}
-                                    className="flex-1 flex items-center justify-center gap-3 bg-green-700 disabled:bg-green-400 text-white px-8 py-4 rounded-xl font-bold text-lg hover:bg-green-600 transition-all shadow-lg active:scale-[0.98]"
+                                    className="flex-1 flex items-center justify-center gap-3 bg-[var(--color-primary-700)] disabled:bg-[var(--color-primary-400)] text-white px-8 py-4 rounded-xl font-bold text-lg hover:bg-[var(--color-primary-600)] transition-all shadow-lg active:scale-[0.98]"
                                 >
                                     {isLoading ? (
                                         <>
@@ -543,11 +543,15 @@ export default function Booking() {
                 </AnimatePresence>
             </div>
 
-            <SuccessModal
-                isOpen={submitSuccess}
-                firstName={isCommercial ? `${formData.name}` : formData.name.split(' ')[0]}
-            />
-
+            {submitSuccess && (
+                <SuccessModal
+                    isCommercial={isCommercial}
+                    onClose={() => {
+                        setSubmitSuccess(false);
+                        navigate('/');
+                    }}
+                />
+            )}
         </div>
     );
 }

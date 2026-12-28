@@ -5,7 +5,7 @@ import { Helmet } from 'react-helmet-async';
 
 const Terms = () => {
     return (
-        <div className="min-h-screen bg-neutral-50 text-gray-800">
+        <div className="min-h-screen bg-neutral-50 text-gray-800 selection:bg-[var(--color-primary-200)]">
             <Helmet>
                 <title>Terms of Service | Amend Landscaping LLC</title>
             </Helmet>
@@ -17,7 +17,7 @@ const Terms = () => {
                     animate={{ opacity: 1, y: 0 }}
                     className="text-center mb-12"
                 >
-                    <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-green-100 text-green-700 font-bold text-sm uppercase tracking-wide mb-6">
+                    <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--color-primary-100)] text-[var(--color-primary-700)] font-bold text-sm uppercase tracking-wide mb-6">
                         <FileText className="w-4 h-4" />
                         User Agreement
                     </div>
@@ -29,7 +29,11 @@ const Terms = () => {
                     <section>
                         <h2 className="text-2xl font-bold text-gray-900 mb-4">1. Acceptance of Terms</h2>
                         <p className="text-gray-600">
-                            By accessing amendlandscapingllc.com or requesting our services, you agree to be bound by these Terms of Service and all applicable laws in the State of Indiana.
+                            By accessing{' '}
+                            <span className="font-semibold text-[var(--color-primary-700)]">
+                                amendlandscapingllc.com
+                            </span>{' '}
+                            or requesting our services, you agree to be bound by these Terms of Service and all applicable laws in the State of Indiana.
                         </p>
                     </section>
 

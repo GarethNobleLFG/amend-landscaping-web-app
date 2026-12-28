@@ -11,6 +11,7 @@ const landingImageRoutes = require('./src/routes/landingImageRoutes');
 const testimonyRoutes = require('./src/routes/testimonyRoutes');
 const feedbackRoutes = require('./src/routes/feedbackRoutes');
 const contactRoutes = require('./src/routes/contactRoutes');
+const settingRoutes = require('./src/routes/settings.route');
 const client = require('prom-client');
 
 const app = express();
@@ -66,6 +67,7 @@ app.get('/metrics', async (req, res) => {
   res.set('Content-Type', client.register.contentType);
   res.end(await client.register.metrics());
 });
+app.use('/settings', settingRoutes);
 
 async function startServer() {
   try {

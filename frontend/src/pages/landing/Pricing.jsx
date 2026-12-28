@@ -5,7 +5,7 @@ import { Helmet } from 'react-helmet-async';
 
 const Pricing = () => {
     return (
-        <div className="min-h-screen bg-neutral-50 text-gray-800">
+        <div className="min-h-screen bg-neutral-50 text-gray-800 selection:bg-[var(--color-primary-200)]">
 
             <Helmet>
                 <title>Service Pricing | Amend Landscaping Fort Wayne</title>
@@ -35,13 +35,13 @@ const Pricing = () => {
                     animate={{ opacity: 1, y: 0 }}
                     className="text-center mb-14"
                 >
-                    <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-green-100 text-green-700 font-bold text-sm uppercase tracking-wide mb-6">
+                    <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--color-primary-100)] text-[var(--color-primary-700)] font-bold text-sm uppercase tracking-wide mb-6">
                         <Leaf className="w-4 h-4" />
                         Transparent Pricing
                     </div>
 
                     <h1 className="text-5xl md:text-6xl font-black text-gray-900">
-                        Simple, honest <span className="text-green-700">pricing</span>
+                        Simple, honest <span className="text-[var(--color-primary-700)]">pricing</span>
                     </h1>
 
                     <p className="mt-6 text-xl text-gray-600 max-w-2xl mx-auto">
@@ -57,14 +57,14 @@ const Pricing = () => {
                         whileHover={{ y: -5 }}
                         className="bg-white border border-gray-100 rounded-[2rem] p-8 shadow-sm"
                     >
-                        <Scissors className="w-10 h-10 text-green-600 mb-4" />
+                        <Scissors className="w-10 h-10 text-[var(--color-primary-600)] mb-4" />
 
                         <h3 className="text-2xl font-bold mb-2">Mowing</h3>
                         <p className="text-gray-600 mb-6">
                             Residential & commercial lawn mowing services.
                         </p>
 
-                        <div className="text-3xl font-black text-green-700">
+                        <div className="text-3xl font-black text-[var(--color-primary-700)]">
                             $40
                         </div>
                         <p className="text-sm text-gray-500 mt-1">
@@ -77,7 +77,7 @@ const Pricing = () => {
                         whileHover={{ y: -5 }}
                         className="bg-white border border-gray-100 rounded-[2rem] p-8 shadow-sm"
                     >
-                        <Sparkles className="w-10 h-10 text-green-600 mb-4" />
+                        <Sparkles className="w-10 h-10 text-[var(--color-primary-600)] mb-4" />
 
                         <h3 className="text-2xl font-bold mb-2">
                             Mulch / Rock Installations
@@ -87,7 +87,7 @@ const Pricing = () => {
                             Professional installation for landscaping upgrades.
                         </p>
 
-                        <div className="text-3xl font-black text-green-700">
+                        <div className="text-3xl font-black text-[var(--color-primary-700)]">
                             $0.75
                         </div>
                         <p className="text-sm text-gray-500 mt-1">
@@ -100,7 +100,7 @@ const Pricing = () => {
                         whileHover={{ y: -5 }}
                         className="bg-white border border-gray-100 rounded-[2rem] p-8 shadow-sm"
                     >
-                        <Trash2 className="w-10 h-10 text-green-600 mb-4" />
+                        <Trash2 className="w-10 h-10 text-[var(--color-primary-600)] mb-4" />
 
                         <h3 className="text-2xl font-bold mb-2">Cleanups</h3>
 
@@ -108,7 +108,7 @@ const Pricing = () => {
                             Seasonal and property cleanup services.
                         </p>
 
-                        <div className="text-3xl font-black text-green-700">
+                        <div className="text-3xl font-black text-[var(--color-primary-700)]">
                             $75 – $225
                         </div>
                         <p className="text-sm text-gray-500 mt-1">
@@ -126,7 +126,7 @@ const Pricing = () => {
 
                     <a
                         href="/book"
-                        className="inline-flex px-8 py-4 bg-green-700 text-white font-bold rounded-2xl hover:bg-green-800 transition"
+                        className="inline-flex px-8 py-4 bg-[var(--color-primary-700)] text-white font-bold rounded-2xl hover:bg-[var(--color-primary-800)] transition"
                     >
                         Request a Service
                     </a>

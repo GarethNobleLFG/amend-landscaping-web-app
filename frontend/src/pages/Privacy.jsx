@@ -5,7 +5,7 @@ import { Helmet } from 'react-helmet-async';
 
 const Privacy = () => {
     return (
-        <div className="min-h-screen bg-neutral-50 text-gray-800">
+        <div className="min-h-screen bg-neutral-50 text-gray-800 selection:bg-[var(--color-primary-200)]">
             <Helmet>
                 <title>Privacy Policy | Amend Landscaping LLC</title>
             </Helmet>
@@ -17,7 +17,7 @@ const Privacy = () => {
                     animate={{ opacity: 1, y: 0 }}
                     className="text-center mb-12"
                 >
-                    <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-green-100 text-green-700 font-bold text-sm uppercase tracking-wide mb-6">
+                    <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--color-primary-100)] text-[var(--color-primary-700)] font-bold text-sm uppercase tracking-wide mb-6">
                         <Shield className="w-4 h-4" />
                         Trust & Security
                     </div>
@@ -59,7 +59,7 @@ const Privacy = () => {
                     <section>
                         <h2 className="text-2xl font-bold text-gray-900 mb-4">4. Your Rights</h2>
                         <p className="text-gray-600">
-                            You may request to view, update, or delete your contact information at any time by contacting us directly at <span className="font-semibold">amendlandscaping@gmail.com</span>.
+                            You may request to view, update, or delete your contact information at any time by contacting us directly at <span className="font-semibold text-[var(--color-primary-700)]">amendlandscaping@gmail.com</span>.
                         </p>
                     </section>
                 </div>

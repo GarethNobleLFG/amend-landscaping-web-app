@@ -10,7 +10,7 @@ function FeedbackForm() {
   });
 
   const [errors, setErrors] = useState({});
- 
+
   const [successMessage, setSuccessMessage] = useState('');
   const { createFeedback, isLoading } = useCreateFeedback();
 
@@ -82,10 +82,10 @@ function FeedbackForm() {
 };
 
   return (
-    <section id="feedback" className="py-24 px-6 bg-neutral-50 border-t border-gray-100">
+    <section id="feedback" className="py-24 px-6 bg-neutral-50 border-t border-gray-100 selection:bg-[var(--color-primary-200)]">
       <div className="max-w-3xl mx-auto">
         <div className="text-center mb-12">
-          <h2 className="text-green-700 font-extrabold tracking-[0.2em] uppercase text-sm mb-4">
+          <h2 className="text-[var(--color-primary-700)] font-extrabold tracking-[0.2em] uppercase text-sm mb-4">
             Feedback & Inquiries
           </h2>
 
@@ -106,7 +106,7 @@ function FeedbackForm() {
           className="bg-white rounded-[2rem] p-8 shadow-sm border border-gray-100"
         >
           {successMessage && (
-            <div className="mb-6 flex items-center gap-2 rounded-xl bg-green-50 border border-green-200 p-4 text-green-700">
+            <div className="mb-6 flex items-center gap-2 rounded-xl bg-[var(--color-primary-50)] border border-[var(--color-primary-200)] p-4 text-[var(--color-primary-700)]">
               <CheckCircle className="w-5 h-5" />
               {successMessage}
             </div>
@@ -135,7 +135,7 @@ function FeedbackForm() {
                 className={`w-full pl-12 pr-4 py-4 rounded-xl border outline-none transition ${
                   errors.email
                     ? 'border-red-400'
-                    : 'border-gray-200 focus:border-green-500'
+                    : 'border-gray-200 focus:border-[var(--color-primary-500)]'
                 }`}
               />
             </div>
@@ -164,7 +164,7 @@ function FeedbackForm() {
                 className={`w-full pl-12 pr-4 py-4 rounded-xl border resize-none outline-none transition ${
                   errors.message
                     ? 'border-red-400'
-                    : 'border-gray-200 focus:border-green-500'
+                    : 'border-gray-200 focus:border-[var(--color-primary-500)]'
                 }`}
               />
             </div>
@@ -179,7 +179,7 @@ function FeedbackForm() {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full bg-green-700 hover:bg-green-800 text-white font-bold py-4 rounded-xl transition flex justify-center items-center gap-2 disabled:opacity-50"
+            className="w-full bg-[var(--color-primary-700)] hover:bg-[var(--color-primary-800)] text-white font-bold py-4 rounded-xl transition flex justify-center items-center gap-2 disabled:opacity-50"
           >
             {isLoading ? (
               <>

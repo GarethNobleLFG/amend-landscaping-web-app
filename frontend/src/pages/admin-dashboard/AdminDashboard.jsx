@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Check, ClipboardList, LayoutDashboard, ImageIcon, MessageSquare } from 'lucide-react';
+import { Check, ClipboardList, LayoutDashboard, ImageIcon, MessageSquare, Palette } from 'lucide-react';
 import { useGetAppointments, useUpdateAppointment } from '../../hooks/appointmentHooks';
 import { useGetFeedback } from '../../hooks/feedbackHooks';
 import AppointmentCard from '../../components/appointment-card/AppointmentCard';
@@ -11,6 +11,7 @@ import ServicesTab from '../../components/ServicesCard';
 import ImageRegistryTab from '../../components/ImageRegistryTab';
 import LandingImagesTab from '../../components/LandingImagesTab';
 import TestimoniesTab from '../../components/TestimoniesTab';
+import WebsiteThemeTab from '../../components/WebsiteThemeTab';
 import SessionExpiredModal from '../../components/SessionExpiredModal';
 import { useSessionExpired } from '../../hooks/useSessionExpired';
 import FeedbackTab from '../../components/FeedbackTab';
@@ -62,7 +63,7 @@ const AdminDashboard = () => {
     const archivedAppointments = appointments.filter(app => app.is_archived);
     const pendingAppointments = appointments.filter(app => !app.approved && !app.is_archived);
     const approvedAppointments = appointments.filter(app => app.approved && !app.is_archived);
-    
+
     const displayedAppointments =
         activeTab === 'pending' ? pendingAppointments :
             activeTab === 'approved' ? approvedAppointments :
@@ -158,7 +159,8 @@ const AdminDashboard = () => {
                             { id: 'services', icon: Wrench, label: 'Services' },
                             { id: 'landing', icon: LayoutDashboard, label: 'Pages' },
                             { id: 'testimonies', icon: MessageSquare, label: 'Testimonies' },
-                            { id: 'registry', icon: ImageIcon, label: 'Image Registry' }
+                            { id: 'registry', icon: ImageIcon, label: 'Image Registry' },
+                            { id: 'website-theme', icon: Palette, label: 'Website Theme' }
                         ].map((tab) => (
                             <button
                                 key={tab.id}
@@ -189,6 +191,8 @@ const AdminDashboard = () => {
                     <ImageRegistryTab />
                 ) : activeTab === 'testimonies' ? (
                     <TestimoniesTab />
+                ) : activeTab === 'website-theme' ? (
+                    <WebsiteThemeTab />
                 ) : activeTab === 'feedback' ? (
                     <FeedbackTab onRefresh={fetchAllFeedback} />
                 ) : activeTab === 'contacts' ? (

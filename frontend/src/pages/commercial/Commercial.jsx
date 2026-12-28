@@ -44,7 +44,7 @@ export default function Commercial() {
   };
 
   return (
-    <div className="min-h-screen bg-neutral-50 text-gray-800 font-sans selection:bg-green-200 flex flex-col justify-between overflow-x-hidden">
+    <div className="min-h-screen bg-neutral-50 text-gray-800 font-sans selection:bg-[var(--color-primary-200)] flex flex-col justify-between overflow-x-hidden">
 
       <Helmet>
         <title>Commercial Property Management | Fort Wayne Grounds Care</title>
@@ -64,14 +64,14 @@ export default function Commercial() {
           transition={{ duration: 0.7, ease: "easeOut" }}
           className="lg:col-span-7 flex flex-col items-center lg:items-start text-center lg:text-left"
         >
-          <div className="inline-flex bg-green-50 text-green-800 px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest mb-6 shadow-sm border border-green-100 items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+          <div className="inline-flex bg-[var(--color-primary-50)] text-[var(--color-primary-800)] px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest mb-6 shadow-sm border border-[var(--color-primary-100)] items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-[var(--color-primary-500)] animate-pulse"></span>
             Commercial Division
           </div>
 
           <h1 className="text-4xl md:text-5xl lg:text-6xl font-black text-gray-950 tracking-tight leading-tight mb-6">
             Commercial Property <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-green-700 to-green-500">
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[var(--color-primary-700)] to-[var(--color-primary-500)]">
               Management Service
             </span>
           </h1>
@@ -84,7 +84,7 @@ export default function Commercial() {
             onClick={() => navigate('/book', { state: { isCommercial: true } })}
             whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.97 }}
-            className="group bg-green-700 hover:bg-green-600 text-white px-10 py-5 rounded-2xl font-bold text-lg lg:text-xl shadow-lg hover:shadow-green-900/10 transition-all flex items-center justify-center gap-3 w-full sm:w-auto"
+            className="group bg-[var(--color-primary-700)] hover:bg-[var(--color-primary-600)] text-white px-10 py-5 rounded-2xl font-bold text-lg lg:text-xl shadow-lg hover:shadow-[var(--color-primary-900)]/10 transition-all flex items-center justify-center gap-3 w-full sm:w-auto"
           >
             Request a Commercial Estimate
             <ArrowRight className="w-5 h-5 group-hover:translate-x-1.5 transition-transform" />
@@ -94,7 +94,7 @@ export default function Commercial() {
         {/* Right Side: Dynamic Presentation Collage */}
         <div className="lg:col-span-5 relative w-full h-[450px] lg:h-[550px] flex items-center justify-center">
           {/* Background Decorative Gradient Blur */}
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[110%] h-[110%] bg-green-300 rounded-full blur-[100px] opacity-25 mix-blend-multiply pointer-events-none"></div>
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[110%] h-[110%] bg-[var(--color-primary-300)] rounded-full blur-[100px] opacity-25 mix-blend-multiply pointer-events-none"></div>
 
           <div className="relative w-full h-full perspective-[1000px]">
             <AnimatePresence mode="popLayout">
