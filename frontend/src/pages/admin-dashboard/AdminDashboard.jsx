@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ClipboardList, LayoutDashboard, ImageIcon, MessageSquare, Palette } from 'lucide-react';
+import { LayoutDashboard, ImageIcon, MessageSquare, Palette } from 'lucide-react';
 import { useGetFeedback } from '../../hooks/feedbackHooks';
 import { useNavigate } from 'react-router-dom';
 import { LogOut, User, Wrench, Mail } from 'lucide-react';
