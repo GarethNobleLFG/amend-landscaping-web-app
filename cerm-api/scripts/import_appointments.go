@@ -11,54 +11,87 @@ import (
 )
 
 func main() {
-	// Source DB (Other API's Postgres Database - amend_landscaping)
-	srcURL := getEnv("SRC_DATABASE_URL", "postgres://postgres:password@localhost:5433/amend_landscaping?sslmode=disable")
+	// Source DB (Supabase Postgres)
+	srcURL := getEnv(
+		"SRC_DATABASE_URL",
+		"...",
+	)
 
 	// Destination DB (cerm-api Database - cerm_db)
-	destURL := getEnv("DATABASE_URL", "postgres://cerm_user:cerm_password@localhost:5434/cerm_db?sslmode=disable")
+	destURL := getEnv(
+		"DATABASE_URL",
+		"...",
+	)
 
-	log.Println("🔌 Connecting to Source Database (amend_landscaping)...")
+	log.Println("🔌 Connecting to Source Database...")
 	srcDB, err := sql.Open("postgres", srcURL)
 	if err != nil {
-		log.Fatalf("Failed to connect to source DB: %v", err)
+		log.Fatalf("❌ Failed to open source DB connection: %v", err)
 	}
-	defer srcDB.Close()
+	defer func() {
+		if closeErr := srcDB.Close(); closeErr != nil {
+			log.Printf("❌ Error closing source DB connection: %v", closeErr)
+		}
+	}()
 
 	if err := srcDB.Ping(); err != nil {
-		log.Fatalf("Source DB connection failed: %v", err)
+		log.Fatalf("❌ Source DB ping failed: %v", err)
 	}
 
-	log.Println("🔌 Connecting to Destination Database (cerm_db)...")
+	log.Println("🔌 Connecting to Destination Database...")
 	destDB, err := sql.Open("postgres", destURL)
 	if err != nil {
-		log.Fatalf("Failed to connect to destination DB: %v", err)
+		log.Fatalf("❌ Failed to open destination DB connection: %v", err)
 	}
-	defer destDB.Close()
+	defer func() {
+		if closeErr := destDB.Close(); closeErr != nil {
+			log.Printf("❌ Error closing destination DB connection: %v", closeErr)
+		}
+	}()
 
 	if err := destDB.Ping(); err != nil {
-		log.Fatalf("Destination DB connection failed: %v", err)
+		log.Fatalf("❌ Destination DB ping failed: %v", err)
 	}
 
 	log.Println("📦 Fetching records from source appointments table...")
 	rows, err := srcDB.Query(`
-        SELECT name, email, "phoneNumber", address, city, state, zip, 
-               "servicesRequested", "scheduledDate", description, approved, 
-               is_commercial, is_seen, referral_info, "createdAt", "updatedAt" 
-        FROM "Appointments"`)
+		SELECT name, email, "phoneNumber", address, city, state, zip,
+		       "servicesRequested", "scheduledDate", description, approved,
+		       is_commercial, is_seen, referral_info, "createdAt", "updatedAt"
+		FROM appointments
+	`)
 	if err != nil {
-		rows, err = srcDB.Query(`
-            SELECT name, email, "phoneNumber", address, city, state, zip, 
-                   "servicesRequested", "scheduledDate", description, approved, 
-                   is_commercial, is_seen, referral_info, "createdAt", "updatedAt" 
-            FROM appointments`)
-		if err != nil {
-			log.Fatalf("Failed to query appointments table: %v", err)
-		}
+		log.Fatalf("❌ Failed to query appointments table: %v", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if closeErr := rows.Close(); closeErr != nil {
+			log.Printf("❌ Error closing rows iterator: %v", closeErr)
+		}
+	}()
 
-	count := 0
+	insertQuery := `
+		INSERT INTO job_profiles (
+			name, email, phone_number, address, city, state, zip,
+			services_requested, scheduled_date, description, approved,
+			active, is_commercial, is_seen, referral_info,
+			schedule, admin_notes, job_payout,
+			created_at, updated_at
+		) VALUES (
+			$1, $2, $3, $4, $5, $6, $7,
+			$8, $9, $10, $11,
+			$12, $13, $14, $15,
+			NULL, NULL, NULL,
+			$16, $17
+		)
+	`
+
+	successCount := 0
+	failureCount := 0
+	rowIndex := 0
+
 	for rows.Next() {
+		rowIndex++
+
 		var (
 			name, email, phoneNumber, address, city, state, zip string
 			servicesRequested                                   json.RawMessage
@@ -75,36 +108,35 @@ func main() {
 			&isCommercial, &isSeen, &referralInfo, &createdAt, &updatedAt,
 		)
 		if err != nil {
-			log.Printf("⚠️ Error reading row: %v", err)
+			failureCount++
+			log.Printf("❌ Row #%d scan failed: %v", rowIndex, err)
 			continue
 		}
 
-		// Note: We omit 'id' from the insert list so the SERIAL sequence automatically assigns 1, 2, 3...
-		insertQuery := `
-            INSERT INTO job_profiles (
-                name, email, phone_number, address, city, state, zip,
-                services_requested, scheduled_date, description, approved,
-                is_commercial, is_seen, referral_info, schedule, admin_notes, job_payout,
-                created_at, updated_at
-            ) VALUES (
-                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, NULL, NULL, NULL, $15, $16
-            )`
+		active := true
 
 		_, err = destDB.Exec(
 			insertQuery,
 			name, email, phoneNumber, address, city, state, zip,
 			servicesRequested, scheduledDate, description, approved,
-			isCommercial, isSeen, referralInfo, createdAt, updatedAt,
+			active, isCommercial, isSeen, referralInfo,
+			createdAt, updatedAt,
 		)
 		if err != nil {
-			log.Printf("⚠️ Error inserting record for (%s): %v", email, err)
+			failureCount++
+			log.Printf("❌ Row #%d insert failed (email=%s): %v", rowIndex, email, err)
 			continue
 		}
 
-		count++
+		successCount++
 	}
 
-	log.Printf("🎉 Migration finished! Successfully copied %d records into job_profiles.", count)
+	if err := rows.Err(); err != nil {
+		failureCount++
+		log.Printf("❌ Row iteration error after reading %d rows: %v", rowIndex, err)
+	}
+
+	log.Printf("🏁 Migration finished! Inserted: %d, Failed: %d", successCount, failureCount)
 }
 
 func getEnv(key, fallback string) string {
