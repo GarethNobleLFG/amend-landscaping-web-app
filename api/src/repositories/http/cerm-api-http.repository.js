@@ -1,3 +1,4 @@
+/* global fetch */
 const CERM_API_BASE = process.env.CERM_API_URL || "http://cerm-api:8080";
 
 async function createJobProfile(jobProfile) {
