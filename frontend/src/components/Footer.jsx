@@ -2,7 +2,7 @@ import { FaFacebook, FaInstagram } from 'react-icons/fa';
 
 const Footer = () => {
     return (
-        <footer className="bg-white border-t border-gray-200 pt-14 pb-10">
+        <footer className="bg-white border-t border-gray-200 pt-14 pb-10 selection:bg-[var(--color-primary-200)]">
             <div className="max-w-7xl mx-auto px-6">
 
                 {/* Top Section */}
@@ -10,7 +10,7 @@ const Footer = () => {
 
                     {/* Brand */}
                     <div>
-                        <h3 className="text-xl md:text-2xl font-extrabold text-green-700 tracking-tight flex items-center justify-center md:justify-start gap-2">
+                        <h3 className="text-xl md:text-2xl font-extrabold text-[var(--color-primary-700)] tracking-tight flex items-center justify-center md:justify-start gap-2">
                             <img
                                 src="/logo.webp"
                                 loading="lazy"
@@ -55,7 +55,7 @@ const Footer = () => {
                             href="https://instagram.com/amendlandscapingllc"
                             target="_blank"
                             rel="noreferrer"
-                            className="flex items-center justify-center md:justify-start gap-2 text-sm text-gray-600 hover:text-green-700 transition"
+                            className="flex items-center justify-center md:justify-start gap-2 text-sm text-gray-600 hover:text-[var(--color-primary-700)] transition"
                         >
                             <FaInstagram className="w-4 h-4" />
                             @amendlandscapingllc
@@ -65,7 +65,7 @@ const Footer = () => {
                             href="https://facebook.com/amendlandscapingllc"
                             target="_blank"
                             rel="noreferrer"
-                            className="flex items-center justify-center md:justify-start gap-2 text-sm text-gray-600 hover:text-green-700 transition mt-2"
+                            className="flex items-center justify-center md:justify-start gap-2 text-sm text-gray-600 hover:text-[var(--color-primary-700)] transition mt-2"
                         >
                             <FaFacebook className="w-4 h-4" />
                             Amend Landscaping LLC
@@ -75,27 +75,27 @@ const Footer = () => {
 
                 {/* Navigation Links */}
                 <div className="mt-10 border-t border-gray-100 pt-6 flex flex-wrap justify-center gap-6 text-sm text-gray-600">
-                    <a href="/about" className="hover:text-green-700 transition">
+                    <a href="/about" className="hover:text-[var(--color-primary-700)] transition">
                         About Us
                     </a>
 
-                    <a href="/pricing" className="hover:text-green-700 transition">
+                    <a href="/pricing" className="hover:text-[var(--color-primary-700)] transition">
                         Pricing
                     </a>
 
-                    <a href="/policies" className="hover:text-green-700 transition">
+                    <a href="/policies" className="hover:text-[var(--color-primary-700)] transition">
                         Policies
-                    </a> 
+                    </a>
 
-                    <a href="/privacy" className="hover:text-green-700 transition">
+                    <a href="/privacy" className="hover:text-[var(--color-primary-700)] transition">
                         Privacy
                     </a>
 
-                    <a href="/terms" className="hover:text-green-700 transition">
+                    <a href="/terms" className="hover:text-[var(--color-primary-700)] transition">
                         Terms
                     </a>
 
-                    <a href="/commercial" className="hover:text-green-700 transition">
+                    <a href="/commercial" className="hover:text-[var(--color-primary-700)] transition">
                         Commercial Property Registration
                     </a>
                 </div>

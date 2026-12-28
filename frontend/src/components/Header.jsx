@@ -54,15 +54,15 @@ const Header = ({ showNav = true, showBackToHome = false }) => {
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
-            className="w-full px-6 lg:px-12 py-5 bg-white lg:bg-white/80 border-b border-gray-200/50 shadow-sm flex justify-between items-center sticky top-0 z-50 will-change-transform transition-all font-medium"
+            className="w-full px-6 lg:px-12 py-5 bg-white lg:bg-white/80 border-b border-gray-200/50 shadow-sm flex justify-between items-center sticky top-0 z-50 will-change-transform transition-all font-medium selection:bg-[var(--color-primary-200)]"
         >
             <div
                 onClick={handleLogoClick}
-                className="flex items-center gap-2 text-2xl font-black text-green-800 tracking-tight cursor-pointer"
+                className="flex items-center gap-2 text-2xl font-black text-[var(--color-primary-800)] tracking-tight cursor-pointer"
             >
                 <img
                     src="/logo.webp"
-                    loading="lazy" 
+                    loading="lazy"
                     alt="Amend Landscaping Logo"
                     className="h-12 md:h-16 w-auto object-contain -mt-1"
                 />
@@ -79,7 +79,7 @@ const Header = ({ showNav = true, showBackToHome = false }) => {
                                 key={link.name}
                                 href={link.href}
                                 onClick={(e) => handleNavClick(e, link.href)}
-                                className="hover:text-green-700 transition-colors"
+                                className="hover:text-[var(--color-primary-700)] transition-colors"
                             >
                                 {link.name}
                             </a>
@@ -94,7 +94,7 @@ const Header = ({ showNav = true, showBackToHome = false }) => {
                                 navigate('/');
                                 setIsMenuOpen(false);
                             }}
-                            className={`text-gray-600 hover:text-green-700 transition-colors font-bold text-sm tracking-wide uppercase px-4 py-2 hover:bg-neutral-100 rounded-lg ${showNav ? 'hidden md:block' : ''}`}
+                            className={`text-gray-600 hover:text-[var(--color-primary-700)] transition-colors font-bold text-sm tracking-wide uppercase px-4 py-2 hover:bg-neutral-100 rounded-lg ${showNav ? 'hidden md:block' : ''}`}
                         >
                             Back To Home
                         </button>
@@ -104,7 +104,7 @@ const Header = ({ showNav = true, showBackToHome = false }) => {
                     {showNav && (
                         <button
                             onClick={() => setIsMenuOpen(!isMenuOpen)}
-                            className="md:hidden p-2 text-gray-600 hover:text-green-700"
+                            className="md:hidden p-2 text-gray-600 hover:text-[var(--color-primary-700)]"
                         >
                             {isMenuOpen ? <X className="w-8 h-8" /> : <Menu className="w-8 h-8" />}
                         </button>
@@ -121,7 +121,7 @@ const Header = ({ showNav = true, showBackToHome = false }) => {
                                 key={link.name}
                                 href={link.href}
                                 onClick={(e) => handleNavClick(e, link.href)}
-                                className="text-lg text-gray-700 hover:text-green-700 font-semibold"
+                                className="text-lg text-gray-700 hover:text-[var(--color-primary-700)] font-semibold"
                             >
                                 {link.name}
                             </a>

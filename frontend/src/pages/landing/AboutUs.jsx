@@ -5,7 +5,7 @@ import { Helmet } from 'react-helmet-async';
 
 const About = () => {
     return (
-        <div className="min-h-screen bg-neutral-50 text-gray-800">
+        <div className="min-h-screen bg-neutral-50 text-gray-800 selection:bg-[var(--color-primary-200)]">
 
             <Helmet>
                 <title>Our Story | Amend Landscaping LLC - Fort Wayne Local</title>
@@ -18,8 +18,6 @@ const About = () => {
             {/* Main Content */}
             <div className="max-w-5xl mx-auto px-6 py-12 lg:py-16">
 
-
-
                 {/* Content Card */}
                 <motion.div
                     initial={{ opacity: 0, y: 25 }}
@@ -28,7 +26,7 @@ const About = () => {
                     className="bg-white rounded-[2rem] p-8 md:p-12 border border-gray-100 shadow-sm"
                 >
                     <div className="mb-10">
-                        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-green-100 text-green-700 font-bold text-sm tracking-wide uppercase mb-6">
+                        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--color-primary-100)] text-[var(--color-primary-700)] font-bold text-sm tracking-wide uppercase mb-6">
                             <Leaf className="w-4 h-4" />
                             About Amend Landscaping
                         </div>
@@ -89,7 +87,7 @@ const About = () => {
                     <div className="grid md:grid-cols-3 gap-8 mt-14 pt-12 border-t border-gray-100">
 
                         <div>
-                            <Award className="w-10 h-10 text-green-600 mb-4" />
+                            <Award className="w-10 h-10 text-[var(--color-primary-600)] mb-4" />
                             <h3 className="text-xl font-bold text-gray-900 mb-3">
                                 Quality Work
                             </h3>
@@ -100,7 +98,7 @@ const About = () => {
                         </div>
 
                         <div>
-                            <Users className="w-10 h-10 text-green-600 mb-4" />
+                            <Users className="w-10 h-10 text-[var(--color-primary-600)] mb-4" />
                             <h3 className="text-xl font-bold text-gray-900 mb-3">
                                 Dependable Service
                             </h3>
@@ -111,7 +109,7 @@ const About = () => {
                         </div>
 
                         <div>
-                            <Target className="w-10 h-10 text-green-600 mb-4" />
+                            <Target className="w-10 h-10 text-[var(--color-primary-600)] mb-4" />
                             <h3 className="text-xl font-bold text-gray-900 mb-3">
                                 Happy Clients
                             </h3>
@@ -135,7 +133,7 @@ const About = () => {
 
                         <a
                             href="/book"
-                            className="inline-flex items-center px-8 py-4 rounded-2xl bg-green-700 text-white font-bold hover:bg-green-800 transition-colors"
+                            className="inline-flex items-center px-8 py-4 rounded-2xl bg-[var(--color-primary-700)] text-white font-bold hover:bg-[var(--color-primary-800)] transition-colors"
                         >
                             Request a Service
                         </a>

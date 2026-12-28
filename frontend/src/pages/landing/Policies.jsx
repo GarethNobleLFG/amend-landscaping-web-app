@@ -4,7 +4,7 @@ import Header from '../../components/Header';
 
 const Policies = () => {
     return (
-        <div className="min-h-screen bg-neutral-50 text-gray-800">
+        <div className="min-h-screen bg-neutral-50 text-gray-800 selection:bg-[var(--color-primary-200)]">
 
             {/* Navigation */}
             <Header />
@@ -18,13 +18,13 @@ const Policies = () => {
                     animate={{ opacity: 1, y: 0 }}
                     className="text-center mb-12"
                 >
-                    <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-green-100 text-green-700 font-bold text-sm uppercase tracking-wide mb-6">
+                    <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--color-primary-100)] text-[var(--color-primary-700)] font-bold text-sm uppercase tracking-wide mb-6">
                         <ShieldCheck className="w-4 h-4" />
                         Service Policies
                     </div>
 
                     <h1 className="text-5xl md:text-6xl font-black text-gray-900">
-                        Clear <span className="text-green-700">service expectations</span>
+                        Clear <span className="text-[var(--color-primary-700)]">service expectations</span>
                     </h1>
 
                     <p className="mt-6 text-xl text-gray-600">
@@ -34,10 +34,7 @@ const Policies = () => {
                 </motion.div>
 
                 {/* Policies List */}
-                <div
-
-                    className="bg-white border border-gray-100 rounded-[2rem] p-8 md:p-12 shadow-sm space-y-8"
-                >
+                <div className="bg-white border border-gray-100 rounded-[2rem] p-8 md:p-12 shadow-sm space-y-8">
 
                     {/* 1 */}
                     <div>
@@ -109,12 +106,11 @@ const Policies = () => {
 
                     <a
                         href="/book"
-                        className="inline-flex px-8 py-4 bg-green-700 text-white font-bold rounded-2xl hover:bg-green-800 transition"
+                        className="inline-flex px-8 py-4 bg-[var(--color-primary-700)] text-white font-bold rounded-2xl hover:bg-[var(--color-primary-800)] transition"
                     >
                         Request a Service
                     </a>
                 </div>
-
 
             </div>
         </div>

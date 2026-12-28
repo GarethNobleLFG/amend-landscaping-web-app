@@ -2,18 +2,31 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Leaf, ArrowRight } from 'lucide-react';
 import { useEffect } from 'react';
 import { useGetAvailableServices } from '../../hooks/serviceHooks';
+import { usePrimaryColorSetting } from '../../hooks/settingsHooks';
 import Hero from './Hero';
 import Testimonials from './Testimonials';
 import FeedbackForm from '../../components/FeedbackForm';
 import Header from '../../components/Header';
 import { Helmet } from 'react-helmet-async';
 
-function Landing() {
+function Landing({ initialPrimaryColor }) {
   const { services, fetchServices, isLoading } = useGetAvailableServices();
+  const { setting, getPrimaryColorSetting } = usePrimaryColorSetting();
 
   useEffect(() => {
     fetchServices();
   }, [fetchServices]);
+
+  useEffect(() => {
+    getPrimaryColorSetting();
+  }, [getPrimaryColorSetting]);
+
+  useEffect(() => {
+    const activeColor = setting?.value || initialPrimaryColor;
+    if (activeColor && typeof document !== 'undefined') {
+      document.documentElement.style.setProperty('--color-primary', activeColor);
+    }
+  }, [setting?.value, initialPrimaryColor]);
 
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -26,11 +39,12 @@ function Landing() {
   };
 
   return (
-    <div className="min-h-screen bg-neutral-50 text-gray-800 font-sans selection:bg-green-200">
+    <div className="min-h-screen bg-neutral-50 text-gray-800 font-sans selection:bg-[var(--color-primary-200)]">
 
       <Helmet>
         <title>Landscaping, Lawn Care Services, and Mowing in Fort Wayne | Amend Landscaping LLC</title>
-        <meta name="description"
+        <meta
+          name="description"
           content="Professional landscaping in Fort Wayne having served 78+ local properties. Amend Landscaping LLC provides expert lawn care, seasonal cleanups, and outdoor design for residential and commercial clients."
         />
         <meta property="og:type" content="website" />
@@ -105,14 +119,22 @@ function Landing() {
       <section id="services" className="pt-12 pb-24 lg:pt-16 lg:pb-32 px-6 bg-white w-full border-b border-gray-100">
         <div className="w-full max-w-7xl mx-auto">
           <div className="text-center max-w-3xl mx-auto mb-20 lg:mb-24">
-            <h2 className="text-green-700 font-extrabold tracking-[0.2em] uppercase text-sm mb-4">What We Do</h2>
+            <h2 className="text-[var(--color-primary-700)] font-extrabold tracking-[0.2em] uppercase text-sm mb-4">
+              What We Do
+            </h2>
             <h3 className="text-4xl md:text-5xl lg:text-6xl font-black text-gray-900 mb-6 tracking-tight leading-tight">
               Expert care for your <br className="hidden md:block" /> outdoor spaces.
             </h3>
             <p className="text-gray-600 text-lg leading-relaxed font-medium">
-              Amend Landscaping provides expert <span className="text-green-800 font-semibold">landscaping, lawn care, and snow removal in Fort Wayne</span>.
-              Our comprehensive services include <span className="text-green-800 font-semibold">weekly mowing, mulch installation, hedge trimming, weed/overgrowth removal, junk removal, and seasonal cleanups</span>.
-              Trust our experienced team for reliable residential and commercial maintenance across Indiana.
+              Amend Landscaping provides expert{' '}
+              <span className="text-[var(--color-primary-800)] font-semibold">
+                landscaping, lawn care, and snow removal in Fort Wayne
+              </span>
+              . Our comprehensive services include{' '}
+              <span className="text-[var(--color-primary-800)] font-semibold">
+                weekly mowing, mulch installation, hedge trimming, weed/overgrowth removal, junk removal, and seasonal cleanups
+              </span>
+              . Trust our experienced team for reliable residential and commercial maintenance across Indiana.
             </p>
           </div>
 
@@ -126,7 +148,7 @@ function Landing() {
                   exit={{ opacity: 0 }}
                   className="flex justify-center py-20 w-full"
                 >
-                  <div className="w-12 h-12 border-4 border-green-200 border-t-green-600 rounded-full animate-spin"></div>
+                  <div className="w-12 h-12 border-4 border-[var(--color-primary-200)] border-t-[var(--color-primary-600)] rounded-full animate-spin"></div>
                 </motion.div>
               ) : services.length === 0 ? (
                 <motion.div
@@ -154,7 +176,7 @@ function Landing() {
                 >
                   {services.map((service) => (
                     <motion.div key={service.id} variants={itemVariants} className="group rounded-4xl bg-gray-50 overflow-hidden shadow-sm hover:shadow-xl transition-all duration-500 border border-gray-100 flex flex-col">
-                      <div className="relative h-64 lg:h-72 overflow-hidden bg-green-100 flex items-center justify-center">
+                      <div className="relative h-64 lg:h-72 overflow-hidden bg-[var(--color-primary-100)] flex items-center justify-center">
                         {service.imageUrl ? (
                           <img
                             src={service.imageUrl}
@@ -163,13 +185,13 @@ function Landing() {
                             alt={`${service.name} service - Amend Landscaping Fort Wayne`}
                           />
                         ) : (
-                          <Leaf className="w-12 h-12 text-green-600 opacity-20" />
+                          <Leaf className="w-12 h-12 text-[var(--color-primary-600)] opacity-20" />
                         )}
                       </div>
                       <div className="p-8 flex flex-col grow">
                         <h4 className="text-2xl font-bold mb-4 text-gray-900">{service.name}</h4>
                         <p className="text-gray-600 text-lg leading-relaxed mb-8 grow">{service.description}</p>
-                        <a href="/book" className="inline-flex items-center text-green-700 font-bold transition-all hover:gap-3">
+                        <a href="/book" className="inline-flex items-center text-[var(--color-primary-700)] font-bold transition-all hover:gap-3">
                           Get a Quote Now <ArrowRight className="w-5 h-5 ml-2" />
                         </a>
                       </div>
