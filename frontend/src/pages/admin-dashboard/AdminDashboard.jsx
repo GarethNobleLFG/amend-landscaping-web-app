@@ -108,7 +108,7 @@ const AdminDashboard = () => {
                         Wesbite Management
                     </h1>
                     <p className="mt-3 text-lg text-gray-600 max-w-2xl font-medium">
-                        Centralized portal to manage your appointment requests and user interface.
+                        Centralized portal to manage your website.
                     </p>
                 </motion.div>
 
