@@ -522,7 +522,7 @@ export default function Booking() {
                                 <button
                                     type="submit"
                                     disabled={isLoading}
-                                    className="flex-1 flex items-center justify-center gap-3 bg-[var(--color-primary-700)] disabled:bg-[var(--color-primary-400)] text-white px-8 py-4 rounded-xl font-bold text-lg hover:bg-[var(--color-primary-600)] transition-all shadow-lg active:scale-[0.98]"
+                                    className="flex-1 flex items-center justify-center gap-3 bg-[var(--color-primary-700)] text-white px-8 py-4 rounded-xl font-bold text-lg hover:bg-[var(--color-primary-600)] disabled:hover:bg-[var(--color-primary-700)] disabled:cursor-not-allowed transition-all shadow-lg active:scale-[0.98]"
                                 >
                                     {isLoading ? (
                                         <>
@@ -543,15 +543,10 @@ export default function Booking() {
                 </AnimatePresence>
             </div>
 
-            {submitSuccess && (
-                <SuccessModal
-                    isCommercial={isCommercial}
-                    onClose={() => {
-                        setSubmitSuccess(false);
-                        navigate('/');
-                    }}
-                />
-            )}
+            <SuccessModal
+                isOpen={submitSuccess}
+                firstName={formData.name.trim().split(' ')[0]}
+            />
         </div>
     );
 }

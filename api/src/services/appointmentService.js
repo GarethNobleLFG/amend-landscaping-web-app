@@ -1,92 +1,50 @@
-const appointmentRepo = require('../repositories/appointmentRepository');
-const contactService = require('./contactService');
 const emailService = require('./email-services.service');
-const { sendApprovalEmail } = require('./email-services/service-types/approve');
-const { sendDenialEmail } = require('./email-services/service-types/deny');
-const { sendCancellationEmail } = require('./email-services/service-types/cancel');
+const cermApiRepo = require('../repositories/http/cerm-api-http.repository');
+
+const mapAppointmentToJobProfile = (appointment) => {
+    const raw = appointment?.get ? appointment.get({ plain: true }) : appointment;
+
+    const scheduledDate = raw.scheduledDate
+        ? new Date(raw.scheduledDate).toISOString()
+        : undefined;
+
+    const servicesRequested =
+        typeof raw.servicesRequested === 'string'
+            ? JSON.parse(raw.servicesRequested)
+            : (raw.servicesRequested ?? {});
+
+    return {
+        name: raw.name,
+        email: raw.email,
+        phone_number: raw.phoneNumber ?? '',
+        address: raw.address ?? '',
+        city: raw.city ?? '',
+        state: raw.state ?? '',
+        zip: raw.zip ?? '',
+        services_requested: servicesRequested,
+        ...(scheduledDate ? { scheduled_date: scheduledDate } : {}),
+        description: raw.description ?? null,
+        approved: Boolean(raw.approved),
+        active: !Boolean(raw.is_archived),
+        is_commercial: Boolean(raw.is_commercial),
+        is_seen: Boolean(raw.is_seen),
+        referral_info: raw.referral_info ?? null,
+    };
+};
 
 const createAppointment = async (appointmentData) => {
-    const newAppointment = await appointmentRepo.create(appointmentData);
+    const createdJobProfile = await cermApiRepo.createJobProfile(
+        mapAppointmentToJobProfile(appointmentData)
+    );
 
-    if (newAppointment) {
-        await contactService.createContact({
-            name: newAppointment.name,
-            email: newAppointment.email,
-            phoneNumber: newAppointment.phoneNumber
-        });
-
-        await emailService.triggerAdminNotification(newAppointment);
-        await emailService.triggerConfirmationEmail(newAppointment);
+    if (createdJobProfile) {
+        await emailService.triggerAdminNotification(appointmentData);
+        await emailService.triggerConfirmationEmail(appointmentData);
     }
 
-    return newAppointment;
-};
-
-const getAllAppointments = async () => {
-    return await appointmentRepo.findAll();
-};
-
-const getAppointmentById = async (id) => {
-    return await appointmentRepo.findById(id);
-};
-
-const updateAppointment = async (id, updateData) => {
-    // Future business logic goes here (e.g., validating allowed status changes)
-    return await appointmentRepo.update(id, updateData);
-};
-
-const markAsSeen = async (id) => {
-    return await appointmentRepo.updateSeenStatus(id, true);
-};
-
-const archiveAppointment = async (id) => {
-    return await appointmentRepo.update(id, { is_archived: true });
-};
-
-const denyAppointment = async (id, message) => {
-    const appointment = await appointmentRepo.findById(id);
-    if (!appointment) return false;
-
-    const isDeleted = await appointmentRepo.deleteAppointment(id);
-
-    if (isDeleted) {
-        await sendDenialEmail(appointment, message);
-    }
-
-    return isDeleted;
-};
-
-const cancelAppointment = async (id, message) => {
-    const appointment = await appointmentRepo.findById(id);
-    if (!appointment) return false;
-
-    const isDeleted = await appointmentRepo.deleteAppointment(id);
-
-    if (isDeleted) {
-        await sendCancellationEmail(appointment, message);
-    }
-
-    return isDeleted;
-};
-
-const approveAppointment = async (id, message) => {
-    const updatedAppointment = await appointmentRepo.update(id, { approved: true });
-
-    if (updatedAppointment) {
-        await sendApprovalEmail(updatedAppointment, message);
-    }
-
-    return updatedAppointment;
+    return createdJobProfile;
 };
 
 module.exports = {
     createAppointment,
-    getAllAppointments,
-    getAppointmentById,
-    updateAppointment,
-    markAsSeen,
-    denyAppointment,
-    cancelAppointment,
-    archiveAppointment,
-    approveAppointment
 };
