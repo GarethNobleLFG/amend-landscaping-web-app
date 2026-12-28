@@ -2,31 +2,18 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Leaf, ArrowRight } from 'lucide-react';
 import { useEffect } from 'react';
 import { useGetAvailableServices } from '../../hooks/serviceHooks';
-import { usePrimaryColorSetting } from '../../hooks/settingsHooks';
 import Hero from './Hero';
 import Testimonials from './Testimonials';
 import FeedbackForm from '../../components/FeedbackForm';
 import Header from '../../components/Header';
 import { Helmet } from 'react-helmet-async';
 
-function Landing({ initialPrimaryColor }) {
+function Landing() {
   const { services, fetchServices, isLoading } = useGetAvailableServices();
-  const { setting, getPrimaryColorSetting } = usePrimaryColorSetting();
 
   useEffect(() => {
     fetchServices();
   }, [fetchServices]);
-
-  useEffect(() => {
-    getPrimaryColorSetting();
-  }, [getPrimaryColorSetting]);
-
-  useEffect(() => {
-    const activeColor = setting?.value || initialPrimaryColor;
-    if (activeColor && typeof document !== 'undefined') {
-      document.documentElement.style.setProperty('--color-primary', activeColor);
-    }
-  }, [setting?.value, initialPrimaryColor]);
 
   const containerVariants = {
     hidden: { opacity: 0 },
