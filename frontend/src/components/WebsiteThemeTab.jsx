@@ -11,6 +11,7 @@ const WebsiteThemeTab = () => {
         usePrimaryColorSetting();
 
     const [color, setColor] = useState(DEFAULT_COLOR);
+    const [syncedValue, setSyncedValue] = useState(null);
     const [isSaving, setIsSaving] = useState(false);
     const [saved, setSaved] = useState(false);
     const [validationError, setValidationError] = useState('');
@@ -19,11 +20,15 @@ const WebsiteThemeTab = () => {
         getPrimaryColorSetting();
     }, [getPrimaryColorSetting]);
 
-    useEffect(() => {
-        if (setting?.value && HEX_REGEX.test(setting.value)) {
-            setColor(setting.value.toLowerCase());
-        }
-    }, [setting?.value]);
+    const fetchedHex =
+        setting?.value && HEX_REGEX.test(setting.value)
+            ? setting.value.toLowerCase()
+            : null;
+
+    if (fetchedHex && fetchedHex !== syncedValue) {
+        setSyncedValue(fetchedHex);
+        setColor(fetchedHex);
+    }
 
     const handleHexChange = (e) => {
         const raw = e.target.value;
@@ -47,14 +52,16 @@ const WebsiteThemeTab = () => {
 
         setIsSaving(true);
         setValidationError('');
+        const normalized = color.toLowerCase();
         const result = await updatePrimaryColorSetting(
-            color.toLowerCase(),
+            normalized,
             setting?.description || 'Primary website/UI color used for SSR theme variables'
         );
         setIsSaving(false);
 
-        if (result?.success !== false && !error) {
-            document.documentElement.style.setProperty('--color-primary', color.toLowerCase());
+        if (result?.success !== false) {
+            setSyncedValue(normalized);
+            document.documentElement.style.setProperty('--color-primary', normalized);
             setSaved(true);
             setTimeout(() => setSaved(false), 2500);
         } else {
