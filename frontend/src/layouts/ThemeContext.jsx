@@ -1,24 +1,29 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { usePrimaryColorSetting } from '../hooks/settingsHooks';
-
-const ThemeContext = createContext(null);
+import { ThemeContext } from '../constants/themeContextObject';
 
 export function ThemeProvider({ initialPrimaryColor, children }) {
   const { setting, getPrimaryColorSetting } = usePrimaryColorSetting();
-  const [primaryColor, setPrimaryColor] = useState(
-    initialPrimaryColor || window.__PRIMARY_COLOR__ || '#15803d'
-  );
+
+  const primaryColor =
+    setting?.value ||
+    initialPrimaryColor;
 
   useEffect(() => {
     getPrimaryColorSetting();
   }, [getPrimaryColorSetting]);
 
   useEffect(() => {
-    const next = setting?.value || initialPrimaryColor;
-    if (!next) return;
-    setPrimaryColor(next);
-    document.documentElement.style.setProperty('--color-primary', next);
-  }, [setting?.value, initialPrimaryColor]);
+    if (primaryColor && typeof document !== 'undefined') {
+      document.documentElement.style.setProperty('--color-primary', primaryColor);
+    }
+  }, [primaryColor]);
+
+  const setPrimaryColor = (hex) => {
+    if (hex && typeof document !== 'undefined') {
+      document.documentElement.style.setProperty('--color-primary', hex);
+    }
+  };
 
   return (
     <ThemeContext.Provider value={{ primaryColor, setPrimaryColor }}>
@@ -26,5 +31,3 @@ export function ThemeProvider({ initialPrimaryColor, children }) {
     </ThemeContext.Provider>
   );
 }
-
-export const useTheme = () => useContext(ThemeContext);
