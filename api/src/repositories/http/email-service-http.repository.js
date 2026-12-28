@@ -56,5 +56,5 @@ async function sendAdminNotificationEmail(appointment, adminEmail = null) {
 
 module.exports = {
     sendConfirmationEmail,
-    sendAdminNotificationEmail,
+    sendAdminNotificationEmail
 };
