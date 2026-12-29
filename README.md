@@ -91,7 +91,7 @@ PORT=8080
 DATABASE_URL=postgres://cerm_user:cerm_password@localhost:5434/cerm_db?sslmode=disable
 JWT_SECRET=your_cerm_jwt_secret
 WEBSITE_API_URL=http://localhost:3001
-EMAIL_SERVICE_URL=http://localhost:8081
+EMAIL_SERVICE_API_URL=http://localhost:8081
 ```
 
 ### `email-service-api/.env`
