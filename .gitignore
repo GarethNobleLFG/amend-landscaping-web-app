@@ -106,3 +106,4 @@ lerna-debug.log*
 
 # Shell scripts
 set-cerm-secrets.sh
+set-website-api-secrets.sh
