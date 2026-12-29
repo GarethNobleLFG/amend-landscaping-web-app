@@ -7,7 +7,7 @@ async function createJobProfile(jobProfile) {
             throw new Error("name and email are required fields");
         }
 
-        const response = await fetch(`${CERM_API_BASE}/api/job-profiles/`, {
+        const response = await fetch(`${CERM_API_BASE}/api/job-profiles`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
