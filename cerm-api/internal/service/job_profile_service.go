@@ -64,7 +64,10 @@ func NewJobProfileService(
 }
 
 func (s *jobProfileService) CreateJobProfile(ctx context.Context, profile *model.JobProfile) error {
-	if profile.Name == "" || profile.Email == "" {
+	if profile == nil {
+		return errors.New("job profile is required")
+	}
+	if strings.TrimSpace(profile.Name) == "" || strings.TrimSpace(profile.Email) == "" {
 		return errors.New("name and email are required fields")
 	}
 	return s.repo.Create(ctx, profile)
