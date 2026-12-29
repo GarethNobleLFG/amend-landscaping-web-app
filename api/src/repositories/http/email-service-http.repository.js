@@ -1,5 +1,5 @@
 /* global fetch */
-const API_BASE = process.env.EMAIL_SERVICE_URL || "http://email-service-api:8081";
+const API_BASE = process.env.EMAIL_SERVICE_API_URL || "http://email-service-api:8081";
 
 async function sendConfirmationEmail(appointment) {
     try {
