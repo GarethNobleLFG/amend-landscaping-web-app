@@ -166,3 +166,173 @@ export const IconHistory = component$((props: { class?: string }) => (
     <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l4 2" />
   </svg>
 ));
+
+export const IconLeaf = component$((props: { class?: string }) => (
+  <svg
+    class={props.class || "w-5 h-5"}
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    viewBox="0 0 24 24"
+  >
+    <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+    <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+  </svg>
+));
+
+export const IconSnowflake = component$((props: { class?: string }) => (
+  <svg
+    class={props.class || "w-5 h-5"}
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    viewBox="0 0 24 24"
+  >
+    <line x1="12" y1="2" x2="12" y2="22" />
+    <path d="m8 6 4 4 4-4" />
+    <path d="m8 18 4-4 4 4" />
+    <line x1="3.34" y1="7" x2="20.66" y2="17" />
+    <path d="m4.5 12.5 5.2-.5-1.7-5" />
+    <path d="m19.5 11.5-5.2.5 1.7 5" />
+    <line x1="20.66" y1="7" x2="3.34" y2="17" />
+    <path d="m16 7-1.7 5 5.2.5" />
+    <path d="m8 17 1.7-5-5.2-.5" />
+  </svg>
+));
+
+export const IconLawnMower = component$((props: { class?: string }) => (
+  <svg
+    class={props.class || "w-6 h-6"}
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    viewBox="0 0 24 24"
+  >
+    {/* Angled push handle + grip */}
+    <path d="M21 4.5h-2.2a1.5 1.5 0 0 0-1.4 1l-3.4 8.2" />
+    {/* Engine housing */}
+    <path d="M8.5 13.5v-2a1.5 1.5 0 0 1 1.5-1.5h2.5a1.5 1.5 0 0 1 1.5 1.5v2" />
+    {/* Rounded mower deck */}
+    <path d="M4.5 16.5v-1a2 2 0 0 1 2-2h10.2a1.8 1.8 0 0 1 1.8 1.8v1.2H4.5Z" />
+    {/* Rear wheel (larger) & front wheel */}
+    <circle cx="16.2" cy="17.8" r="2.7" class="fill-white" />
+    <circle cx="7.4" cy="18.3" r="2" class="fill-white" />
+    {/* Side discharge chute */}
+    <path d="M4.5 14.8H2.8l-.8 1.7" />
+  </svg>
+));
+
+export const IconBushTrim = component$((props: { class?: string }) => (
+  <svg
+    class={props.class || "w-5 h-5"}
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    viewBox="0 0 24 24"
+  >
+    <circle cx="6" cy="8" r="3" />
+    <circle cx="6" cy="16" r="3" />
+    <line x1="8.12" y1="10.12" x2="12" y2="14" />
+    <line x1="20" y1="4" x2="8.12" y2="15.88" />
+    <line x1="14.47" y1="14.48" x2="20" y2="20" />
+  </svg>
+));
+
+export const IconJunkRemoval = component$((props: { class?: string }) => (
+  <svg
+    class={props.class || "w-5 h-5"}
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    viewBox="0 0 24 24"
+  >
+    <path d="M3 6h18" />
+    <path d="M8 6V4h8v2" />
+    <path d="M6 6l1 14h10l1-14" />
+    <path d="M10 11v5" />
+    <path d="M14 11v5" />
+  </svg>
+));
+
+export const IconWeedRemoval = component$((props: { class?: string }) => (
+  <svg
+    class={props.class || "w-5 h-5"}
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    viewBox="0 0 24 24"
+  >
+    <path d="M12 21V9" />
+    <path d="M12 13c-3 0-5-2-5-5 3 0 5 2 5 5Z" />
+    <path d="M12 11c3 0 5-2 5-5-3 0-5 2-5 5Z" />
+    <path d="m9 21 3-2 3 2" />
+  </svg>
+));
+
+export const IconServiceDefault = component$((props: { class?: string }) => (
+  <svg
+    class={props.class || "w-5 h-5"}
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    viewBox="0 0 24 24"
+  >
+    <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+    <line x1="7" y1="7" x2="7.01" y2="7" />
+  </svg>
+));
+
+export const IconMulchRock = component$((props: { class?: string }) => (
+  <svg
+    class={props.class || "w-5 h-5"}
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    viewBox="0 0 24 24"
+  >
+    <path d="M5.5 19.5 3 15l2.5-6.5L11.5 5l6 1.5L21 12l-1.5 7.5Z" />
+  </svg>
+));
+
+export const IconSeasonalCleanup = component$((props: { class?: string }) => (
+  <svg
+    class={props.class || "w-5 h-5"}
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    viewBox="0 0 24 24"
+  >
+    {/* Center split divider */}
+    <line x1="12" y1="2" x2="12" y2="22" />
+
+    {/* Left half: sun + rays */}
+    <path d="M12 6.5a5.5 5.5 0 0 0 0 11" />
+    <path d="M12 3.5V2" />
+    <path d="M12 22v-1.5" />
+    <path d="M5.2 5.2 4 4" />
+    <path d="M5.2 18.8 4 20" />
+    <path d="M2.5 12H4" />
+
+    {/* Right half: cloud silhouette */}
+    <path d="M12 10.5h5.2a3.3 3.3 0 0 1 .4 6.57H12" />
+    <path d="M13.5 10.5A3.6 3.6 0 0 1 17 8.2a3.6 3.6 0 0 1 2.2 2.3" />
+  </svg>
+));

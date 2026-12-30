@@ -1,6 +1,25 @@
 import { component$, type PropFunction } from "@builder.io/qwik";
 import type { JobProfile } from "../../../../hooks/job-profile-handling";
-import { IconEye, IconPencil, IconTrash, IconHistory } from "../../../../components/ui/icons";
+import {
+  IconEye,
+  IconPencil,
+  IconTrash,
+  IconHistory,
+  IconLeaf,
+  IconSnowflake,
+  IconLawnMower,
+  IconMulchRock,
+  IconBushTrim,
+  IconJunkRemoval,
+  IconWeedRemoval,
+  IconSeasonalCleanup,
+  IconServiceDefault,
+} from "../../../../components/ui/icons";
+import {
+  extractProfileServiceTags,
+  resolveServiceVisualKey,
+  type ServiceVisualKey,
+} from "../../../../utils/service-tag";
 
 interface JobCardProps {
   profile: JobProfile;
@@ -12,6 +31,26 @@ interface JobCardProps {
   onHistory$?: PropFunction<(profile: JobProfile) => void>;
 }
 
+const ServiceGlyph = component$<{ visualKey: ServiceVisualKey; title: string }>((props) => {
+  return (
+    <span
+      class="inline-flex items-center justify-center text-slate-500"
+      title={props.title}
+      aria-label={props.title}
+    >
+      {props.visualKey === "leaf_removal" && <IconLeaf class="w-5 h-5 shrink-0" />}
+      {props.visualKey === "snow_removal" && <IconSnowflake class="w-5 h-5 shrink-0" />}
+      {props.visualKey === "lawn_mower" && <IconLawnMower class="w-5 h-5 shrink-0" />}
+      {props.visualKey === "mulch_rock" && <IconMulchRock class="w-5 h-5 shrink-0" />}
+      {props.visualKey === "bush_trimming" && <IconBushTrim class="w-5 h-5 shrink-0" />}
+      {props.visualKey === "junk_removal" && <IconJunkRemoval class="w-5 h-5 shrink-0" />}
+      {props.visualKey === "weed_removal" && <IconWeedRemoval class="w-5 h-5 shrink-0" />}
+      {props.visualKey === "seasonal_cleanup" && <IconSeasonalCleanup class="w-5 h-5 shrink-0" />}
+      {props.visualKey === "other" && <IconServiceDefault class="w-5 h-5 shrink-0" />}
+    </span>
+  );
+});
+
 export const JobCard = component$<JobCardProps>(
   ({ profile, daysSinceLastJob, hasNoJobs, onView$, onEdit$, onDelete$, onHistory$ }) => {
     const isInactive = !profile.active;
@@ -19,6 +58,7 @@ export const JobCard = component$<JobCardProps>(
     const showDaysBadge =
       !isInactive && !showNoJobsBadge && typeof daysSinceLastJob === "number" && daysSinceLastJob >= 0;
     const dayLabel = daysSinceLastJob === 1 ? "1 day" : `${daysSinceLastJob} days`;
+    const serviceTags = extractProfileServiceTags(profile);
 
     return (
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 p-3.5 bg-white hover:bg-slate-200/80 rounded-xl transition-all group">
@@ -41,6 +81,18 @@ export const JobCard = component$<JobCardProps>(
             <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
               {dayLabel} since last job, and no new job dates scheduled
             </span>
+          )}
+
+          {serviceTags.length > 0 && (
+            <div class="flex items-center gap-1.5 pl-0.5 flex-shrink-0">
+              {serviceTags.map((tagLabel) => (
+                <ServiceGlyph
+                  key={tagLabel}
+                  visualKey={resolveServiceVisualKey(tagLabel)}
+                  title={tagLabel}
+                />
+              ))}
+            </div>
           )}
         </div>
 
