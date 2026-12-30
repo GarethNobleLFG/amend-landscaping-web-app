@@ -42,8 +42,15 @@ export const ViewModal = component$<ViewModalProps>(({
   const customerName = job.name?.trim() || `Job #${job.id}`;
   const fullAddress = job.address?.trim() ? job.address : "N/A";
 
-  const team = job.team_id ? teamsMap.get(job.team_id) : null;
-  const teamColor = team?.team_color || "#000000ff";
+  const assignedTeamIDs = Array.isArray(job.team_ids) ? job.team_ids : [];
+  const assignedTeams = assignedTeamIDs.map((teamId) => {
+    const team = teamsMap.get(teamId);
+    return {
+      id: teamId,
+      name: team?.name || "Team no longer exists",
+      color: team?.team_color || "#000000ff",
+    };
+  });
 
   const resolvedServices = parseServices(job.services_requested);
 
@@ -185,12 +192,21 @@ export const ViewModal = component$<ViewModalProps>(({
                 </div>
               </div>
               <div class="flex items-center gap-2 flex-wrap">
-                <span
-                  class="inline-flex items-center px-3 py-1 text-xs font-bold rounded-full text-white shadow-xs"
-                  style={{ backgroundColor: teamColor }}
-                >
-                  {team ? team.name : "Team no longer exists"}
-                </span>
+                {assignedTeams.length > 0 ? (
+                  assignedTeams.map((team) => (
+                    <span
+                      key={team.id}
+                      class="inline-flex items-center px-3 py-1 text-xs font-bold rounded-full text-white shadow-xs"
+                      style={{ backgroundColor: team.color }}
+                    >
+                      {team.name}
+                    </span>
+                  ))
+                ) : (
+                  <span class="inline-flex items-center px-3 py-1 text-xs font-bold rounded-full bg-slate-200 text-slate-700 shadow-xs">
+                    Unassigned
+                  </span>
+                )}
                 <span class="inline-flex items-center px-3 py-1 text-xs font-bold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60 shadow-xs">
                   {job.scheduled_day ? new Date(job.scheduled_day).toLocaleDateString() : "N/A"}
                 </span>

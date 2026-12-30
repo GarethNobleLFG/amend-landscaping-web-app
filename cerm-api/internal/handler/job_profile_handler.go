@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 
+	"cerm-api/internal/dto"
+	"cerm-api/internal/enums"
 	"cerm-api/internal/model"
 	"cerm-api/internal/service"
 
@@ -38,6 +40,20 @@ func (h *JobProfileHandler) Create(c *fiber.Ctx) error {
 	}
 
 	if err := h.service.CreateJobProfile(c.UserContext(), &profile); err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
+	}
+
+	return c.Status(fiber.StatusCreated).JSON(profile)
+}
+
+// POST /api/job-profiles/copy
+func (h *JobProfileHandler) CreateCopy(c *fiber.Ctx) error {
+	var profile model.JobProfile
+	if err := c.BodyParser(&profile); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid request body"})
+	}
+
+	if err := h.service.CreateCopyJobProfile(c.UserContext(), &profile); err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 	}
 
@@ -111,7 +127,32 @@ func (h *JobProfileHandler) GetApproved(c *fiber.Ctx) error {
 		})
 	}
 
-	result, err := h.service.GetAllApprovedProfilesWithLatestJob(c.UserContext(), limit, offset)
+	sortBy := enums.SortBy(strings.ToLower(strings.TrimSpace(c.Query("sort_by"))))
+	switch sortBy {
+	case "", enums.SortByName, enums.SortByLastServiced:
+	default:
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid sort_by query parameter",
+		})
+	}
+
+	sortOrder := enums.SortOrder(strings.ToLower(strings.TrimSpace(c.Query("sort_order"))))
+	switch sortOrder {
+	case "", enums.SortOrderAsc, enums.SortOrderDesc:
+	default:
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid sort_order query parameter",
+		})
+	}
+
+	query := dto.ApprovedJobProfilesQuery{
+		Limit:     limit,
+		Offset:    offset,
+		SortBy:    sortBy,
+		SortOrder: sortOrder,
+	}
+
+	result, err := h.service.GetAllApprovedProfilesWithLatestJob(c.UserContext(), query)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"error": err.Error(),

@@ -5,10 +5,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 
+	"cerm-api/internal/dto"
+	"cerm-api/internal/enums"
 	"cerm-api/internal/model"
 	"cerm-api/internal/repository"
 	"cerm-api/pkg/utils"
@@ -16,10 +17,11 @@ import (
 
 type JobProfileService interface {
 	CreateJobProfile(ctx context.Context, profile *model.JobProfile) error
+	CreateCopyJobProfile(ctx context.Context, profile *model.JobProfile) error
 	GetJobProfileByID(ctx context.Context, id int64) (*model.JobProfile, error)
 	IntakeApprovalUpdate(ctx context.Context, id int64, profile *model.JobProfile, customMessage string) error
 	UpdateInProfileManagement(ctx context.Context, id int64, profile *model.JobProfile) error
-	GetAllApprovedProfilesWithLatestJob(ctx context.Context, limit int, offset int) (PaginatedApprovedJobProfilesResponse, error)
+	GetAllApprovedProfilesWithLatestJob(ctx context.Context, query dto.ApprovedJobProfilesQuery) (PaginatedApprovedJobProfilesResponse, error)
 	GetUnapprovedJobProfiles(ctx context.Context) ([]model.JobProfile, error)
 	SearchApprovedProfilesWithLatestJob(ctx context.Context, nameQuery string, profileType string, limit int, offset int) (PaginatedApprovedJobProfilesResponse, error)
 	CountApprovedAndActive(ctx context.Context) (int, error)
@@ -67,10 +69,22 @@ func (s *jobProfileService) CreateJobProfile(ctx context.Context, profile *model
 	if profile == nil {
 		return errors.New("job profile is required")
 	}
-	if strings.TrimSpace(profile.Name) == "" || strings.TrimSpace(profile.Email) == "" {
-		return errors.New("name and email are required fields")
+	if strings.TrimSpace(profile.Name) == "" {
+		return errors.New("name is required fields")
 	}
 	return s.repo.Create(ctx, profile)
+}
+
+func (s *jobProfileService) CreateCopyJobProfile(ctx context.Context, profile *model.JobProfile) error {
+	if profile == nil {
+		return errors.New("job profile is required")
+	}
+
+	copyProfile := *profile
+	copyProfile.ID = 0
+	copyProfile.Name = strings.TrimSpace(profile.Name) + " Copy"
+
+	return s.CreateJobProfile(ctx, &copyProfile)
 }
 
 func (s *jobProfileService) IntakeApprovalUpdate(
@@ -157,30 +171,31 @@ func buildApprovedJobProfileItems(
 		})
 	}
 
-	sort.SliceStable(items, func(i, j int) bool {
-		tierA := jobProfileSortTier(items[i])
-		tierB := jobProfileSortTier(items[j])
-
-		if tierA != tierB {
-			return tierA < tierB
-		}
-
-		if tierA == 0 {
-			return *items[i].DaysSinceLastJob > *items[j].DaysSinceLastJob
-		}
-
-		return false
-	})
-
 	return items
 }
 
 func (s *jobProfileService) GetAllApprovedProfilesWithLatestJob(
 	ctx context.Context,
-	limit int,
-	offset int,
+	query dto.ApprovedJobProfilesQuery,
 ) (PaginatedApprovedJobProfilesResponse, error) {
-	rawItems, totalCount, err := s.repo.GetAllApprovedWithLatestJob(ctx, limit, offset)
+	if query.Limit <= 0 {
+		query.Limit = 25
+	}
+	if query.Offset < 0 {
+		query.Offset = 0
+	}
+	if query.SortBy != enums.SortByName && query.SortBy != enums.SortByLastServiced {
+		query.SortBy = enums.SortByName
+	}
+	if query.SortOrder != enums.SortOrderAsc && query.SortOrder != enums.SortOrderDesc {
+		if query.SortBy == enums.SortByLastServiced {
+			query.SortOrder = enums.SortOrderDesc
+		} else {
+			query.SortOrder = enums.SortOrderAsc
+		}
+	}
+
+	rawItems, totalCount, err := s.repo.GetAllApprovedWithLatestJob(ctx, query)
 	if err != nil {
 		return PaginatedApprovedJobProfilesResponse{}, fmt.Errorf("failed to fetch approved job profiles with latest job: %w", err)
 	}
@@ -188,8 +203,8 @@ func (s *jobProfileService) GetAllApprovedProfilesWithLatestJob(
 	return PaginatedApprovedJobProfilesResponse{
 		Items:      buildApprovedJobProfileItems(rawItems, time.Now()),
 		TotalCount: totalCount,
-		Limit:      limit,
-		Offset:     offset,
+		Limit:      query.Limit,
+		Offset:     query.Offset,
 	}, nil
 }
 

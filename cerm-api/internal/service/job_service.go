@@ -27,7 +27,7 @@ type JobService interface {
 	CreateJob(
 		ctx context.Context,
 		jobProfileID int64,
-		teamID *int64,
+		teamIDs []int64,
 		jobPayout *float64,
 		scheduledDay time.Time,
 		notes *string,
@@ -85,7 +85,7 @@ func NewJobService(
 func (s *jobService) CreateJob(
 	ctx context.Context,
 	jobProfileID int64,
-	teamID *int64,
+	teamIDs []int64,
 	jobPayout *float64,
 	scheduledDay time.Time,
 	notes *string,
@@ -166,9 +166,12 @@ func (s *jobService) CreateJob(
 			servicesCopy = append(json.RawMessage(nil), resolvedServices...)
 		}
 
+		teamIDsCopy := make([]int64, len(teamIDs))
+		copy(teamIDsCopy, teamIDs)
+
 		job := &model.Job{
 			JobProfileID:           jobProfileID,
-			TeamID:                 teamID,
+			TeamIDs:                teamIDsCopy,
 			Name:                   &name,
 			Email:                  &email,
 			PhoneNumber:            &phoneNumber,
@@ -189,22 +192,31 @@ func (s *jobService) CreateJob(
 		}
 
 		createdIDs = append(createdIDs, id)
-		if !draft && teamID != nil && s.emailService != nil && s.userService != nil && utils.IsWithinESTWeek(nextScheduled, weekStart, weekEnd) {
-			emails, err := s.userService.GetEmailsByTeamID(ctx, *teamID)
-			if err != nil {
-				log.Printf("Warning: failed to resolve team emails for job %d (team %d): %v", id, *teamID, err)
-			} else if len(emails) > 0 {
+		if !draft && len(teamIDsCopy) > 0 && s.emailService != nil && s.userService != nil && utils.IsWithinESTWeek(nextScheduled, weekStart, weekEnd) {
+			scheduledCopy := nextScheduled
+			for _, teamID := range teamIDsCopy {
+				if teamID <= 0 {
+					continue
+				}
+				emails, err := s.userService.GetEmailsByTeamID(ctx, teamID)
+				if err != nil {
+					log.Printf("Warning: failed to resolve team emails for job %d (team %d): %v", id, teamID, err)
+					continue
+				}
+				if len(emails) == 0 {
+					continue
+				}
+
 				var teamName string
 				if s.teamService != nil {
-					resolvedTeamName, teamErr := s.teamService.GetNameByID(ctx, int(*teamID))
+					resolvedTeamName, teamErr := s.teamService.GetNameByID(ctx, int(teamID))
 					if teamErr != nil {
-						log.Printf("Warning: failed to resolve team name for job %d (team %d): %v", id, *teamID, teamErr)
+						log.Printf("Warning: failed to resolve team name for job %d (team %d): %v", id, teamID, teamErr)
 					} else {
 						teamName = resolvedTeamName
 					}
 				}
 
-				scheduledCopy := nextScheduled
 				payload := dto.ScheduleChangeEmailDTO{
 					Emails:            emails,
 					TeamName:          teamName,
@@ -214,7 +226,7 @@ func (s *jobService) CreateJob(
 					ScheduledDate:     &scheduledCopy,
 				}
 				if sendErr := s.emailService.SendJobCreated(payload); sendErr != nil {
-					log.Printf("Warning: failed to send job created email for job %d: %v", id, sendErr)
+					log.Printf("Warning: failed to send job created email for job %d (team %d): %v", id, teamID, sendErr)
 				}
 			}
 		}
@@ -420,7 +432,7 @@ func (s *jobService) UpdateSchedule(
 		return nil
 	}
 
-	if payload, ok := s.buildScheduleChangeEmailPayload(ctx, job, scheduledDay, servicesRequested); ok {
+	for _, payload := range s.buildScheduleChangeEmailPayloads(ctx, job, scheduledDay, servicesRequested) {
 		if sendErr := s.emailService.SendJobEdited(payload); sendErr != nil {
 			log.Printf("Warning: failed to send job schedule updated email for job %d: %v", id, sendErr)
 		}
@@ -515,7 +527,7 @@ func (s *jobService) UnSetDraft(ctx context.Context, id int64, scheduledDay time
 		return nil
 	}
 
-	if payload, ok := s.buildScheduleChangeEmailPayload(ctx, job, scheduledDay, nil); ok {
+	for _, payload := range s.buildScheduleChangeEmailPayloads(ctx, job, scheduledDay, nil) {
 		if sendErr := s.emailService.SendJobCreated(payload); sendErr != nil {
 			log.Printf("Warning: failed to send job created email for job %d: %v", id, sendErr)
 		}
@@ -550,7 +562,7 @@ func (s *jobService) DeleteJob(ctx context.Context, id int64) error {
 		return nil
 	}
 
-	if payload, ok := s.buildScheduleChangeEmailPayload(ctx, job, time.Time{}, nil); ok {
+	for _, payload := range s.buildScheduleChangeEmailPayloads(ctx, job, time.Time{}, nil) {
 		if sendErr := s.emailService.SendJobRemoved(payload); sendErr != nil {
 			log.Printf("Warning: failed to send job removed email for job %d: %v", id, sendErr)
 		}
@@ -567,14 +579,14 @@ func (s *jobService) shouldNotifyScheduleChange(scheduledDay time.Time) bool {
 	return utils.IsWithinESTWeek(scheduledDay, weekStart, weekEnd)
 }
 
-func (s *jobService) buildScheduleChangeEmailPayload(
+func (s *jobService) buildScheduleChangeEmailPayloads(
 	ctx context.Context,
 	job *repository.JobWithProfile,
 	scheduledDay time.Time,
 	servicesOverride json.RawMessage,
-) (dto.ScheduleChangeEmailDTO, bool) {
-	if job == nil || job.Draft || job.TeamID == nil {
-		return dto.ScheduleChangeEmailDTO{}, false
+) []dto.ScheduleChangeEmailDTO {
+	if job == nil || job.Draft || len(job.TeamIDs) == 0 {
+		return nil
 	}
 
 	effectiveDay := scheduledDay
@@ -582,26 +594,7 @@ func (s *jobService) buildScheduleChangeEmailPayload(
 		effectiveDay = job.ScheduledDay
 	}
 	if !s.shouldNotifyScheduleChange(effectiveDay) {
-		return dto.ScheduleChangeEmailDTO{}, false
-	}
-
-	emails, err := s.userService.GetEmailsByTeamID(ctx, *job.TeamID)
-	if err != nil {
-		log.Printf("Warning: failed to resolve team emails for job %d (team %d): %v", job.ID, *job.TeamID, err)
-		return dto.ScheduleChangeEmailDTO{}, false
-	}
-	if len(emails) == 0 {
-		return dto.ScheduleChangeEmailDTO{}, false
-	}
-
-	var teamName string
-	if s.teamService != nil {
-		resolvedTeamName, teamErr := s.teamService.GetNameByID(ctx, int(*job.TeamID))
-		if teamErr != nil {
-			log.Printf("Warning: failed to resolve team name for job %d (team %d): %v", job.ID, *job.TeamID, teamErr)
-		} else {
-			teamName = resolvedTeamName
-		}
+		return nil
 	}
 
 	var name, address string
@@ -618,12 +611,41 @@ func (s *jobService) buildScheduleChangeEmailPayload(
 	}
 
 	scheduledCopy := effectiveDay
-	return dto.ScheduleChangeEmailDTO{
-		Emails:            emails,
-		TeamName:          teamName,
-		Name:              name,
-		Address:           address,
-		ServicesRequested: services,
-		ScheduledDate:     &scheduledCopy,
-	}, true
+	payloads := make([]dto.ScheduleChangeEmailDTO, 0, len(job.TeamIDs))
+
+	for _, teamID := range job.TeamIDs {
+		if teamID <= 0 {
+			continue
+		}
+
+		emails, err := s.userService.GetEmailsByTeamID(ctx, teamID)
+		if err != nil {
+			log.Printf("Warning: failed to resolve team emails for job %d (team %d): %v", job.ID, teamID, err)
+			continue
+		}
+		if len(emails) == 0 {
+			continue
+		}
+
+		var teamName string
+		if s.teamService != nil {
+			resolvedTeamName, teamErr := s.teamService.GetNameByID(ctx, int(teamID))
+			if teamErr != nil {
+				log.Printf("Warning: failed to resolve team name for job %d (team %d): %v", job.ID, teamID, teamErr)
+			} else {
+				teamName = resolvedTeamName
+			}
+		}
+
+		payloads = append(payloads, dto.ScheduleChangeEmailDTO{
+			Emails:            emails,
+			TeamName:          teamName,
+			Name:              name,
+			Address:           address,
+			ServicesRequested: services,
+			ScheduledDate:     &scheduledCopy,
+		})
+	}
+
+	return payloads
 }

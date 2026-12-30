@@ -22,7 +22,7 @@ func NewJobHandler(svc service.JobService) *JobHandler {
 
 type createJobRequest struct {
 	JobProfileID      int64                `json:"job_profile_id" form:"job_profile_id"`
-	TeamID            *int64               `json:"team_id" form:"team_id"`
+	TeamIDs           []int64              `json:"team_ids" form:"team_ids"`
 	JobPayout         *float64             `json:"job_payout" form:"job_payout"`
 	ScheduledDay      string               `json:"scheduled_day" form:"scheduled_day"` // Expected format: "YYYY-MM-DD"
 	Notes             *string              `json:"notes" form:"notes"`
@@ -33,7 +33,7 @@ type createJobRequest struct {
 }
 
 type updateJobRequest struct {
-	TeamID                 *int64          `json:"team_id" form:"team_id"`
+	TeamIDs                []int64         `json:"team_ids" form:"team_ids"`
 	Name                   *string         `json:"name" form:"name"`
 	Email                  *string         `json:"email" form:"email"`
 	PhoneNumber            *string         `json:"phone_number" form:"phone_number"`
@@ -106,7 +106,7 @@ func (h *JobHandler) Create(c *fiber.Ctx) error {
 	ids, err := h.service.CreateJob(
 		c.UserContext(),
 		req.JobProfileID,
-		req.TeamID,
+		req.TeamIDs,
 		req.JobPayout,
 		scheduledDay,
 		req.Notes,

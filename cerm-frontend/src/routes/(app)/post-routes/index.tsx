@@ -87,7 +87,10 @@ export default component$(() => {
     const map = new Map<string, typeof jobs>();
     for (const job of jobs) {
       if (!job?.scheduled_day) continue;
-      if (selectedTeamId.value !== null && job.team_id !== selectedTeamId.value) {
+      if (
+        selectedTeamId.value !== null &&
+        !(Array.isArray(job.team_ids) && job.team_ids.includes(selectedTeamId.value))
+      ) {
         continue;
       }
       const dateKey = job.scheduled_day.split("T")[0];

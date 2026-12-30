@@ -2,6 +2,11 @@ import { globalAction$, routeLoader$, z, zod$, server$ } from "@builder.io/qwik-
 
 const API_BASE = import.meta.env.PUBLIC_CERM_API_URL ?? "http://cerm-api:8080";
 
+const DEFAULT_SORT_BY: SortBy = "last_serviced";
+
+type SortBy = "name" | "last_serviced";
+type SortOrder = "asc" | "desc";
+
 export interface JobProfile {
   id: number;
   name: string;
@@ -54,19 +59,35 @@ export interface JobProfileHistoryEntry {
   [key: string]: any;
 }
 
+function parseSortParams(query: URLSearchParams): { sortBy: SortBy; sortOrder: SortOrder } {
+  const rawBy = query.get("sort_by")?.trim().toLowerCase();
+  const sortBy: SortBy = rawBy === "name" || rawBy === "last_serviced" ? rawBy : DEFAULT_SORT_BY;
+
+  const rawOrder = query.get("sort_order")?.trim().toLowerCase();
+  const fallbackOrder: SortOrder = sortBy === "name" ? "asc" : "desc";
+  const sortOrder: SortOrder =
+    rawOrder === "asc" || rawOrder === "desc" ? rawOrder : fallbackOrder;
+
+  return { sortBy, sortOrder };
+}
+
 export const useApprovedProfiles = routeLoader$(async ({ cookie, query, redirect }) => {
   const token = cookie.get("cerm_token");
-
   if (!token) {
     throw redirect(302, "/");
   }
 
+  const { sortBy, sortOrder } = parseSortParams(query);
   const url = new URL(`${API_BASE}/api/job-profiles/approved`);
-  const limit = query.get("limit");
-  const offset = query.get("offset");
 
-  if (limit !== null) url.searchParams.set("limit", limit);
-  if (offset !== null) url.searchParams.set("offset", offset);
+  for (const [key, value] of [
+    ["limit", query.get("limit")],
+    ["offset", query.get("offset")],
+    ["sort_by", sortBy],
+    ["sort_order", sortOrder],
+  ] as const) {
+    if (value !== null) url.searchParams.set(key, value);
+  }
 
   try {
     const res = await fetch(url.toString(), {
@@ -84,6 +105,8 @@ export const useApprovedProfiles = routeLoader$(async ({ cookie, query, redirect
       totalCount: data.total_count ?? 0,
       limit: data.limit ?? 20,
       offset: data.offset ?? 0,
+      sortBy,
+      sortOrder,
     };
   } catch {
     throw redirect(302, "/");
@@ -150,8 +173,61 @@ export const useCreateJobProfile = globalAction$(
   },
   zod$({
     name: z.string().min(1, "Name is required"),
-    email: z.string().email("Invalid email address"),
-    phone_number: z.string().min(1, "Phone number is required"),
+    email: z.union([z.string().email("Invalid email address"), z.literal("")]).optional(),
+    phone_number: z.string().optional(),
+    address: z.string().min(1, "Address is required"),
+    city: z.string().min(1, "City is required"),
+    state: z.string().min(1, "State is required"),
+    zip: z.string().min(1, "Zip is required"),
+    active: z.boolean().optional(),
+    approved: z.boolean().optional(),
+    is_commercial: z.boolean().optional(),
+    services_requested: z.any().optional(),
+    referral_info: z.string().optional(),
+    description: z.string().optional(),
+    admin_notes: z.string().optional(),
+    job_payout: z.coerce.number().optional(),
+    schedule: z.string().optional(),
+  })
+);
+
+export const useCreateCopyJobProfile = globalAction$(
+  async (data, { fail, cookie }) => {
+    const token = cookie.get("cerm_token");
+    if (!token) return fail(401, { message: "Unauthorized" });
+
+    const payload = {
+      ...data,
+      email: data.email ?? "",
+      phone_number: data.phone_number ?? "",
+      active: Boolean(data.active),
+    };
+
+    try {
+      const res = await fetch(`${API_BASE}/api/job-profiles/copy`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token.value}`,
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const json = await res.json();
+
+      if (!res.ok) {
+        return fail(res.status, { message: json.error ?? "Failed to copy profile" });
+      }
+
+      return { success: true, profile: json };
+    } catch {
+      return fail(500, { message: "Network error. Please try again." });
+    }
+  },
+  zod$({
+    name: z.string().min(1, "Name is required"),
+    email: z.union([z.string().email("Invalid email address"), z.literal("")]).optional(),
+    phone_number: z.string().optional(),
     address: z.string().min(1, "Address is required"),
     city: z.string().min(1, "City is required"),
     state: z.string().min(1, "State is required"),

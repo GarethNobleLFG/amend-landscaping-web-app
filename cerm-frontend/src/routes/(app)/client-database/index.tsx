@@ -1,8 +1,9 @@
 import { component$, useSignal, useVisibleTask$, $ } from "@builder.io/qwik";
-import { DocumentHead, useNavigate } from "@builder.io/qwik-city";
+import { DocumentHead, useLocation, useNavigate } from "@builder.io/qwik-city";
 import {
   useApprovedProfiles,
   useCreateJobProfile,
+  useCreateCopyJobProfile,
   useUpdateInProfileManagement,
   useDeleteJobProfile,
   useGetJobProfileHistory,
@@ -13,6 +14,8 @@ import {
 import type { Job } from "~/hooks/job-handling";
 import { useAmendServices } from "../../../hooks/amend-api-handling";
 import { useNotification } from "~/components/ui/notification-toast";
+import { ProfileActions, type SortOptionValue } from "./components/profile-actions";
+import { PaginationBar } from "./components/pagination-bar";
 import { JobCard } from "./components/job-card";
 import { ViewModal } from "./components/view-modal";
 import { EditModal } from "./components/edit-modal";
@@ -23,25 +26,20 @@ import { JobHistoryModal } from "./components/job-history-modal";
 export {
   useApprovedProfiles,
   useCreateJobProfile,
+  useCreateCopyJobProfile,
   useUpdateInProfileManagement,
   useDeleteJobProfile,
   useGetJobProfileHistory,
   useAmendServices,
 };
 
-// Search Icon Component
-const IconSearch = component$((props: { class?: string }) => (
-  <svg class={props.class || "w-5 h-5"} fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-    <circle cx="11" cy="11" r="8" />
-    <line x1="21" y1="21" x2="16.65" y2="16.65" />
-  </svg>
-));
-
 export default component$(() => {
+  const loc = useLocation();
   const nav = useNavigate();
   const profilesSignal = useApprovedProfiles();
   const servicesSignal = useAmendServices();
   const createAction = useCreateJobProfile();
+  const createCopyAction = useCreateCopyJobProfile();
   const updateProfileManagementAction = useUpdateInProfileManagement();
   const deleteAction = useDeleteJobProfile();
   const getHistoryAction = useGetJobProfileHistory();
@@ -198,6 +196,50 @@ export default component$(() => {
     return res;
   });
 
+  const handleCopyProfile = $(async (profile: JobProfile) => {
+    notify.loading(`Copying ${profile.name}...`);
+
+    try {
+      const res = await createCopyAction.submit({
+        name: profile.name,
+        email: profile.email ?? "",
+        phone_number: profile.phone_number ?? "",
+        address: profile.address,
+        city: profile.city,
+        state: profile.state,
+        zip: profile.zip,
+        active: profile.active,
+        approved: true,
+        is_commercial: Boolean(profile.is_commercial),
+        services_requested: profile.services_requested,
+        referral_info: profile.referral_info ?? undefined,
+        description: profile.description ?? undefined,
+        admin_notes: profile.admin_notes ?? undefined,
+        job_payout: profile.job_payout ?? undefined,
+        schedule: profile.schedule ?? undefined,
+      });
+
+      const isOk = res?.status === 200 || res?.status === 201 || res?.value?.success;
+
+      if (isOk) {
+        notify.success("Client profile copied successfully!");
+        if (searchQuery.value.trim()) {
+          await runSearch(searchQuery.value, activeTab.value, searchLimit.value, searchOffset.value);
+        } else {
+          nav(`${loc.url.pathname}${loc.url.search}`, {
+            replaceState: true,
+            forceReload: true,
+          });
+        }
+      } else {
+        notify.error(res?.value?.message || "Failed to copy client profile.");
+      }
+    } catch (err) {
+      console.error(err);
+      notify.error("An unexpected error occurred while copying the profile.");
+    }
+  });
+
   const handleEditSubmit = $(async () => {
     if (!editFormData.value.id) return { status: 400, success: false };
     const res = await updateProfileManagementAction.submit({
@@ -245,12 +287,14 @@ export default component$(() => {
     }
   });
 
-  // Default loader state (URL query pagination)
+  // Default loader state (URL query pagination + sorting)
   const paginated = profilesSignal.value;
   const entries = paginated?.items || [];
   const totalCount = paginated?.totalCount ?? 0;
   const limit = paginated?.limit ?? 20;
   const offset = paginated?.offset ?? 0;
+  const activeSortValue: SortOptionValue = `${paginated?.sortBy ?? "last_serviced"}:${paginated?.sortOrder ?? "desc"
+    }` as SortOptionValue;
 
   const availableServices = servicesSignal.value || [];
   const isSearchActive = searchQuery.value.trim().length > 0;
@@ -267,13 +311,23 @@ export default component$(() => {
   const searchItems = searchResults.value?.items ?? [];
   const displayedEntries = isSearchActive ? searchItems : tabFilteredEntries;
 
-  // URL pagination helpers (default browse mode)
+  // URL pagination & sort helpers (default browse mode)
   const goToOffset = $((nextOffset: number) => {
     const safeOffset = Math.max(0, nextOffset);
-    const params = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(loc.url.searchParams);
     params.set("limit", String(limit));
     params.set("offset", String(safeOffset));
-    nav(`?${params.toString()}`);
+    nav(`${loc.url.pathname}?${params.toString()}`);
+  });
+
+  const handleSortChange = $((value: string) => {
+    const [sortBy, sortOrder] = value.split(":");
+    const params = new URLSearchParams(loc.url.searchParams);
+    params.set("limit", String(limit));
+    params.set("offset", "0");
+    params.set("sort_by", sortBy || "last_serviced");
+    params.set("sort_order", sortOrder || "desc");
+    nav(`${loc.url.pathname}?${params.toString()}`);
   });
 
   const hasPrev = offset > 0;
@@ -292,58 +346,18 @@ export default component$(() => {
 
   return (
     <div class="space-y-6">
-      {/* Centered Controls Container: Tabs & Search Bar */}
-      <div class="flex flex-col items-center gap-4">
-        {/* Commercial / Non-Commercial Tab Switcher: Fluid on mobile */}
-        <div class="w-full sm:w-auto flex bg-slate-200/80 p-1 rounded-2xl sm:rounded-full text-xs font-bold text-gray-600">
-          <button
-            onClick$={() => handleTabChange("residential")}
-            class={`flex-1 sm:flex-initial px-4 sm:px-5 py-2.5 sm:py-2 rounded-xl sm:rounded-full transition-all text-center ${
-              activeTab.value === "residential"
-                ? "bg-white text-gray-900 shadow-sm"
-                : "hover:text-gray-900"
-            }`}
-          >
-            Residential
-          </button>
-          <button
-            onClick$={() => handleTabChange("commercial")}
-            class={`flex-1 sm:flex-initial px-4 sm:px-5 py-2.5 sm:py-2 rounded-xl sm:rounded-full transition-all text-center ${
-              activeTab.value === "commercial"
-                ? "bg-white text-gray-900 shadow-sm"
-                : "hover:text-gray-900"
-            }`}
-          >
-            Commercial
-          </button>
-        </div>
-
-        {/* Search Row Container with Create Button Positioned Far Right on Desktop, stacked/fluid on mobile */}
-        <div class="flex flex-col sm:flex-row items-center justify-center gap-3 w-full relative">
-          {/* Smooth Expand Search Bar */}
-          <div class="relative flex items-center bg-slate-300/80 hover:bg-slate-300 rounded-full px-5 py-3.5 w-full sm:w-80 md:w-96 focus-within:sm:w-full max-w-lg transition-all duration-300 ease-in-out">
-            <IconSearch class="w-5 h-5 text-gray-600 mr-3.5 flex-shrink-0" />
-            <input
-              type="text"
-              placeholder="Search job profiles"
-              value={searchQuery.value}
-              onInput$={(e) => {
-                searchQuery.value = (e.target as HTMLInputElement).value;
-                searchOffset.value = 0;
-              }}
-              class="w-full bg-transparent text-sm text-gray-900 placeholder:text-gray-600 focus:outline-none"
-            />
-          </div>
-
-          {/* Create Button Positioned Far Right on Desktop */}
-          <button
-            onClick$={openCreateModal}
-            class="w-full sm:w-auto sm:absolute sm:right-0 bg-slate-300/80 hover:bg-slate-300 text-gray-900 font-medium text-sm px-5 py-3.5 rounded-full transition-all duration-300 ease-in-out flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
-          >
-            <span>+ Create Profile</span>
-          </button>
-        </div>
-      </div>
+      <ProfileActions
+        activeTab={activeTab.value}
+        onTabChange$={handleTabChange}
+        sortValue={activeSortValue}
+        sortDisabled={isSearchActive}
+        onSortChange$={handleSortChange}
+        searchQuery={searchQuery}
+        onSearchInput$={() => {
+          searchOffset.value = 0;
+        }}
+        onCreateClick$={openCreateModal}
+      />
 
       {/* Grid Display Container: Flows naturally with page scroll */}
       <div class="w-full pb-4 space-y-3">
@@ -368,6 +382,7 @@ export default component$(() => {
               hasNoJobs={has_no_jobs}
               onView$={openViewModal}
               onEdit$={openEditModal}
+              onCopy$={handleCopyProfile}
               onDelete$={openDeleteModal}
               onHistory$={openHistoryModal}
             />
@@ -375,55 +390,29 @@ export default component$(() => {
         )}
       </div>
 
-      {/* Default Loader Pagination Controls */}
-      {!isSearchActive && totalCount > 0 && (
-        <div class="flex items-center justify-between pt-2 text-sm text-gray-600">
-          <span>
-            Showing {showingStart}–{showingEnd} of {totalCount}
-          </span>
-          <div class="flex items-center gap-2">
-            <button
-              disabled={!hasPrev}
-              onClick$={() => goToOffset(offset - limit)}
-              class="px-4 py-2 rounded-full bg-slate-200/80 hover:bg-slate-300 text-gray-900 font-medium disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
-            >
-              Previous
-            </button>
-            <button
-              disabled={!hasNext}
-              onClick$={() => goToOffset(offset + limit)}
-              class="px-4 py-2 rounded-full bg-slate-200/80 hover:bg-slate-300 text-gray-900 font-medium disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
-            >
-              Next
-            </button>
-          </div>
-        </div>
+      {!isSearchActive && (
+        <PaginationBar
+          start={showingStart}
+          end={showingEnd}
+          total={totalCount}
+          hasPrev={hasPrev}
+          hasNext={hasNext}
+          onPrev$={() => goToOffset(offset - limit)}
+          onNext$={() => goToOffset(offset + limit)}
+        />
       )}
 
-      {/* Search Pagination Controls */}
-      {isSearchActive && !isSearching.value && searchTotal > 0 && (
-        <div class="flex items-center justify-between pt-2 text-sm text-gray-600">
-          <span>
-            Showing {searchStart}–{searchEnd} of {searchTotal} matching{" "}
-            {searchTotal === 1 ? "profile" : "profiles"}
-          </span>
-          <div class="flex items-center gap-2">
-            <button
-              disabled={!searchHasPrev}
-              onClick$={() => (searchOffset.value = Math.max(0, currentSearchOffset - currentSearchLimit))}
-              class="px-4 py-2 rounded-full bg-slate-200/80 hover:bg-slate-300 text-gray-900 font-medium disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
-            >
-              Previous
-            </button>
-            <button
-              disabled={!searchHasNext}
-              onClick$={() => (searchOffset.value = currentSearchOffset + currentSearchLimit)}
-              class="px-4 py-2 rounded-full bg-slate-200/80 hover:bg-slate-300 text-gray-900 font-medium disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
-            >
-              Next
-            </button>
-          </div>
-        </div>
+      {isSearchActive && !isSearching.value && (
+        <PaginationBar
+          start={searchStart}
+          end={searchEnd}
+          total={searchTotal}
+          noun="profile"
+          hasPrev={searchHasPrev}
+          hasNext={searchHasNext}
+          onPrev$={() => (searchOffset.value = Math.max(0, currentSearchOffset - currentSearchLimit))}
+          onNext$={() => (searchOffset.value = currentSearchOffset + currentSearchLimit)}
+        />
       )}
 
       {/* Modals */}
