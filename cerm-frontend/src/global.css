@@ -1,8 +1,6 @@
 @import "tailwindcss";
 
-*,
-*::before,
-*::after {
+* {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
@@ -12,15 +10,4 @@
   width: 0px;
   height: 0px;
   background: transparent;
-}
-
-@layer base {
-  @media (hover: none) and (pointer: coarse), (max-width: 767px) {
-    input,
-    select,
-    textarea,
-    [contenteditable="true"] {
-      font-size: 16px;
-    }
-  }
 }
