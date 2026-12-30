@@ -242,8 +242,7 @@ export const IconBushTrim = component$((props: { class?: string }) => (
     <circle cx="6.5" cy="6.5" r="2.75" />
     <circle cx="6.5" cy="17.5" r="2.75" />
     <path d="M8.9 8.9 20 20" />
-    <path d="M8.9 15.1 14 10" />
-    <path d="M20 4 15.6 8.4" />
+    <path d="M20 4 8.9 15.1" />
     <circle cx="12.5" cy="12" r="0.75" fill="currentColor" stroke="none" />
   </svg>
 ));
