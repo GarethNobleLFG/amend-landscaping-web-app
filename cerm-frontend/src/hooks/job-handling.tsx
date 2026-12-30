@@ -31,7 +31,7 @@ export interface JobProfile {
 
 export interface Job {
   id: number;
-  team_id?: number | null;
+  team_ids: number[];
   name?: string | null;
   email?: string | null;
   phone_number?: string | null;
@@ -67,7 +67,7 @@ export interface CompleteTeamJobResult {
 export interface WeeklyJob {
   id: number;
   name: string;
-  team_id: number | null;
+  team_ids: number[];
   scheduled_day: string;
   start_time?: string | null;
   end_time?: string | null;
@@ -173,7 +173,11 @@ function normalizeWeeklyJob(raw: unknown): WeeklyJob {
   return {
     id: Number(row.id ?? 0),
     name: typeof row.name === "string" ? row.name : "",
-    team_id: typeof row.team_id === "number" ? row.team_id : null,
+    team_ids: Array.isArray(row.team_ids)
+      ? row.team_ids
+          .map((id) => Number(id))
+          .filter((id) => Number.isFinite(id) && id > 0)
+      : [],
     scheduled_day: typeof row.scheduled_day === "string" ? row.scheduled_day : "",
     start_time: typeof row.start_time === "string" ? row.start_time : null,
     end_time: typeof row.end_time === "string" ? row.end_time : null,
@@ -241,6 +245,11 @@ export const useCreateJob = globalAction$(
     const token = cookie.get("cerm_token");
     if (!token) return fail(401, { message: "Unauthorized" });
 
+    const payload = {
+      ...data,
+      team_ids: Array.isArray(data.team_ids) ? data.team_ids : [],
+    };
+
     try {
       const res = await fetch(`${API_BASE}/api/jobs/admin`, {
         method: "POST",
@@ -248,7 +257,7 @@ export const useCreateJob = globalAction$(
           "Content-Type": "application/json",
           Authorization: `Bearer ${token.value}`,
         },
-        body: JSON.stringify(data),
+        body: JSON.stringify(payload),
       });
 
       const json = await res.json();
@@ -275,7 +284,7 @@ export const useCreateJob = globalAction$(
   },
   zod$({
     job_profile_id: z.coerce.number().min(1, "Job profile ID is required"),
-    team_id: z.coerce.number().optional().nullable(),
+    team_ids: z.array(z.coerce.number().int().positive()).optional().default([]),
     job_payout: z.coerce.number().min(0, "Job payout cannot be negative").optional().nullable(),
     scheduled_day: z.string().min(1, "Scheduled day is required"),
     notes: z.string().optional().nullable(),

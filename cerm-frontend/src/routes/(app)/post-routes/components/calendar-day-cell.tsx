@@ -38,22 +38,8 @@ export const CalendarDayCell = component$<CalendarDayCellProps>(
     const isPopoverOpen = useSignal(false);
     const style = gridColumnStart ? { gridColumnStart } : undefined;
     const totalJobsCount = jobs.length;
-
-    // Group jobs by team ID for mobile counts (includes drafts)
-    const teamCounts = (() => {
-      const countsMap = new Map<number | string, { count: number; color: string }>();
-      for (const job of jobs) {
-        const teamKey = job.team_id ?? "unassigned";
-        const team = job.team_id ? teamsMap.get(job.team_id) : null;
-        const color = team?.team_color || "#6B7280"; // Default gray for unassigned
-
-        if (!countsMap.has(teamKey)) {
-          countsMap.set(teamKey, { count: 0, color });
-        }
-        countsMap.get(teamKey)!.count += 1;
-      }
-      return Array.from(countsMap.values());
-    })();
+    const draftJobsCount = jobs.filter((job) => Boolean(job.draft)).length;
+    const allDrafts = totalJobsCount > 0 && draftJobsCount === totalJobsCount;
 
     const handleJobPillClick$ = $((_event: MouseEvent, clickedJob: Job) => {
       selectedJobForView.value = clickedJob;
@@ -82,19 +68,17 @@ export const CalendarDayCell = component$<CalendarDayCellProps>(
               {dayNumber}
             </span>
 
-            {/* Team counts */}
+            {/* Job count badge (no per-team grouping) */}
             {totalJobsCount > 0 ? (
-              <div class="flex items-center justify-center gap-1 flex-wrap">
-                {teamCounts.map((tc, idx) => (
-                  <span
-                    key={idx}
-                    class="text-[10px] font-bold px-1.5 py-0.5 rounded-md text-white min-w-[18px] text-center leading-none shadow-2xs"
-                    style={{ backgroundColor: tc.color }}
-                  >
-                    {tc.count}
-                  </span>
-                ))}
-              </div>
+              <span
+                class={`text-[10px] font-bold px-2 py-0.5 rounded-md leading-none shadow-2xs ${
+                  allDrafts
+                    ? "bg-amber-100 text-amber-900 border border-amber-300"
+                    : "bg-slate-800 text-white"
+                }`}
+              >
+                {totalJobsCount} {totalJobsCount === 1 ? "job" : "jobs"}
+              </span>
             ) : (
               <div class="h-3" />
             )}

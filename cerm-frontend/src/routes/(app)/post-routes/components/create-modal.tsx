@@ -36,7 +36,7 @@ export const CreateModal = component$(({
   searchProfiles$,
   onClose$,
 }: CreateModalProps) => {
-  const selectedTeamId = useSignal<number | null>(teams.length > 0 ? teams[0].id : null);
+  const selectedTeamIds = useSignal<number[]>(teams.length > 0 ? [teams[0].id] : []);
   const scheduledDayInput = useSignal(selectedDateStr);
   const jobPayoutInput = useSignal("");
   const notesInput = useSignal("");
@@ -57,19 +57,27 @@ export const CreateModal = component$(({
   const isProfileDropdownOpen = useSignal(false);
   const isTeamDropdownOpen = useSignal(false);
   const profileBoxRef = useSignal<HTMLElement>();
+  const teamBoxRef = useSignal<HTMLElement>();
 
   const isConfirmEmailOpen = useSignal(false);
   const isSubmitting = useSignal(false);
   const errorMessage = useSignal("");
   const notify = useNotification();
 
-  // Close profile results dropdown when clicking outside the profile field/dropdown
+  // Close dropdowns when clicking outside their containers
   useVisibleTask$(({ cleanup }) => {
     const handlePointerDown = (event: PointerEvent) => {
-      const container = profileBoxRef.value;
       const target = event.target as Node | null;
-      if (container && target && !container.contains(target)) {
+      if (!target) return;
+
+      const profileContainer = profileBoxRef.value;
+      if (profileContainer && !profileContainer.contains(target)) {
         isProfileDropdownOpen.value = false;
+      }
+
+      const teamContainer = teamBoxRef.value;
+      if (teamContainer && !teamContainer.contains(target)) {
+        isTeamDropdownOpen.value = false;
       }
     };
 
@@ -118,7 +126,15 @@ export const CreateModal = component$(({
   const filteredTeams = teams.filter((t) =>
     (t.name || "").toLowerCase().includes(teamSearch.value.toLowerCase())
   );
-  const activeTeam = teams.find((t) => t.id === selectedTeamId.value);
+  const selectedTeams = teams.filter((t) => selectedTeamIds.value.includes(t.id));
+
+  const toggleTeam = $((teamId: number) => {
+    if (selectedTeamIds.value.includes(teamId)) {
+      selectedTeamIds.value = selectedTeamIds.value.filter((id) => id !== teamId);
+    } else {
+      selectedTeamIds.value = [...selectedTeamIds.value, teamId];
+    }
+  });
 
   const serviceKeys = availableServices.length > 0
     ? availableServices.map((s) => s.name)
@@ -202,7 +218,7 @@ export const CreateModal = component$(({
     try {
       const res = await createAction.submit({
         job_profile_id: selectedProfile.value.id,
-        team_id: selectedTeamId.value,
+        team_ids: selectedTeamIds.value,
         job_payout: trimmedPayout === "" ? null : parsedPayout,
         scheduled_day: scheduledDayInput.value,
         notes: notesInput.value ? notesInput.value : null,
@@ -403,22 +419,40 @@ export const CreateModal = component$(({
             placeholder="Instructions or notes for this job..."
           />
 
-          {/* 5. Team Typeahead Dropdown */}
-          <div class="relative">
-            <label class="block text-xs font-semibold text-gray-500 mb-1">Assigned Team *</label>
+          {/* 5. Multi-Select Team Typeahead Dropdown */}
+          <div ref={teamBoxRef} class="relative">
+            <label class="block text-xs font-semibold text-gray-500 mb-1">Assigned Teams</label>
             <div
               onClick$={() => (isTeamDropdownOpen.value = !isTeamDropdownOpen.value)}
-              class="w-full px-3.5 py-2.5 bg-slate-50 rounded-xl border border-gray-200 text-sm flex items-center justify-between cursor-pointer"
+              class="w-full min-h-[42px] px-3 py-2 bg-slate-50 rounded-xl border border-gray-200 text-sm flex items-center justify-between gap-2 cursor-pointer"
             >
-              <div class="flex items-center gap-2">
-                {activeTeam?.team_color && (
-                  <div class="w-3 h-3 rounded-full" style={{ backgroundColor: activeTeam.team_color }} />
+              <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                {selectedTeams.length > 0 ? (
+                  selectedTeams.map((team) => (
+                    <span
+                      key={team.id}
+                      class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold text-white"
+                      style={{ backgroundColor: team.team_color || "#16a34a" }}
+                    >
+                      <span>{team.name}</span>
+                      <button
+                        type="button"
+                        onClick$={(e) => {
+                          e.stopPropagation();
+                          toggleTeam(team.id);
+                        }}
+                        aria-label={`Remove ${team.name}`}
+                        class="hover:opacity-80 cursor-pointer"
+                      >
+                        <IconX class="w-3 h-3" />
+                      </button>
+                    </span>
+                  ))
+                ) : (
+                  <span class="text-gray-400">Select teams...</span>
                 )}
-                <span class={activeTeam ? "text-gray-900 font-medium" : "text-gray-400"}>
-                  {activeTeam ? activeTeam.name : "Select team..."}
-                </span>
               </div>
-              <span class="text-xs text-gray-400">&#9660;</span>
+              <span class="text-xs text-gray-400 flex-shrink-0">&#9660;</span>
             </div>
 
             {isTeamDropdownOpen.value && (
@@ -432,21 +466,36 @@ export const CreateModal = component$(({
                 />
                 <div class="max-h-40 overflow-y-auto space-y-1">
                   {filteredTeams.length > 0 ? (
-                    filteredTeams.map((t) => (
-                      <div
-                        key={t.id}
-                        onClick$={() => {
-                          selectedTeamId.value = t.id;
-                          isTeamDropdownOpen.value = false;
-                        }}
-                        class="px-3 py-2 text-xs font-medium text-gray-700 hover:bg-green-50 hover:text-green-700 rounded-xl cursor-pointer transition-all flex items-center gap-2"
-                      >
-                        {t.team_color && (
-                          <div class="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: t.team_color }} />
-                        )}
-                        <span>{t.name}</span>
-                      </div>
-                    ))
+                    filteredTeams.map((t) => {
+                      const isSelected = selectedTeamIds.value.includes(t.id);
+                      return (
+                        <div
+                          key={t.id}
+                          onClick$={() => toggleTeam(t.id)}
+                          class={`px-3 py-2 text-xs font-medium rounded-xl cursor-pointer transition-all flex items-center justify-between gap-2 ${
+                            isSelected
+                              ? "bg-green-50 text-green-800 font-semibold"
+                              : "text-gray-700 hover:bg-slate-50"
+                          }`}
+                        >
+                          <div class="flex items-center gap-2 min-w-0">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              readOnly
+                              class="w-3.5 h-3.5 rounded accent-green-600 pointer-events-none"
+                            />
+                            {t.team_color && (
+                              <div
+                                class="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                                style={{ backgroundColor: t.team_color }}
+                              />
+                            )}
+                            <span class="truncate">{t.name}</span>
+                          </div>
+                        </div>
+                      );
+                    })
                   ) : (
                     <div class="px-3 py-2 text-xs text-gray-400 italic">No teams found</div>
                   )}

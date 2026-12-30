@@ -61,8 +61,10 @@ export const DayJobsPopover = component$<DayJobsPopoverProps>(({
               const customerName = job.name?.trim() || `Job #${job.id}`;
               const serviceType = job.services_requested;
               const hasValidService = typeof serviceType === "string" && serviceType.trim().length > 0;
-              const team = job.team_id ? teamsMap.get(job.team_id) : null;
-              const teamColor = team?.team_color || "#3B82F6";
+              const assignedTeamIDs = Array.isArray(job.team_ids) ? job.team_ids : [];
+              const teamColors = assignedTeamIDs.map(
+                (teamId) => teamsMap.get(teamId)?.team_color || "#3B82F6"
+              );
               const isCompleted = Boolean(job.end_time);
               const isDraft = Boolean(job.draft);
 
@@ -83,9 +85,20 @@ export const DayJobsPopover = component$<DayJobsPopoverProps>(({
                 >
                   <div class="flex items-center gap-2.5 min-w-0">
                     <div
-                      class={`w-3.5 h-3.5 rounded-full flex-shrink-0 ${isCompleted ? "opacity-50" : ""}`}
-                      style={{ backgroundColor: teamColor }}
-                    />
+                      class={`flex items-center gap-1 flex-shrink-0 ${isCompleted ? "opacity-50" : ""}`}
+                    >
+                      {teamColors.length > 0 ? (
+                        teamColors.map((color, idx) => (
+                          <div
+                            key={`${job.id}-team-${assignedTeamIDs[idx] ?? idx}`}
+                            class="w-3.5 h-3.5 rounded-full flex-shrink-0"
+                            style={{ backgroundColor: color }}
+                          />
+                        ))
+                      ) : (
+                        <div class="w-3.5 h-3.5 rounded-full flex-shrink-0 bg-slate-300" />
+                      )}
+                    </div>
                     <div class="min-w-0">
                       <div class="flex items-center gap-1.5">
                         <span

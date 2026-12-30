@@ -37,7 +37,7 @@ type jobRepo struct {
 
 type JobWithProfile struct {
 	ID                     int64           `json:"id"`
-	TeamID                 *int64          `json:"team_id,omitempty"`
+	TeamIDs                []int64         `json:"team_ids"`
 	Name                   *string         `json:"name,omitempty"`
 	Email                  *string         `json:"email,omitempty"`
 	PhoneNumber            *string         `json:"phone_number,omitempty"`
@@ -56,7 +56,7 @@ type JobWithProfile struct {
 
 type WeeklyJobItem struct {
 	ID               int64      `json:"id" db:"id"`
-	TeamID           *int64     `json:"team_id" db:"team_id"`
+	TeamIDs          []int64    `json:"team_ids" db:"team_ids"`
 	Name             string     `json:"name" db:"name"`
 	ScheduledDay     time.Time  `json:"scheduled_day" db:"scheduled_day"`
 	StartTime        *time.Time `json:"start_time,omitempty" db:"start_time"`
@@ -75,7 +75,7 @@ func NewJobRepository(db *sql.DB) JobRepository {
 }
 
 const jobSelectColumns = `
-	id, team_id, name, email, phone_number, address, job_payout,
+	id, team_ids, name, email, phone_number, address, job_payout,
 	scheduled_day, start_time, end_time, notes, customer_submitted_notes, completed_notes, completion_images, services_requested, draft
 `
 
@@ -87,7 +87,7 @@ func scanJobRow(scanner rowScanner) (JobWithProfile, error) {
 	var res JobWithProfile
 	err := scanner.Scan(
 		&res.ID,
-		&res.TeamID,
+		pq.Array(&res.TeamIDs),
 		&res.Name,
 		&res.Email,
 		&res.PhoneNumber,
@@ -106,6 +106,9 @@ func scanJobRow(scanner rowScanner) (JobWithProfile, error) {
 	if err != nil {
 		return res, err
 	}
+	if res.TeamIDs == nil {
+		res.TeamIDs = []int64{}
+	}
 	if res.CompletionImages == nil {
 		res.CompletionImages = []string{}
 	}
@@ -113,15 +116,19 @@ func scanJobRow(scanner rowScanner) (JobWithProfile, error) {
 }
 
 // Create inserts a new job record and returns its generated ID
-// Create inserts a new job record and returns its generated ID
 func (r *jobRepo) Create(ctx context.Context, job *model.Job) (int64, error) {
 	if len(job.ServicesRequested) == 0 {
 		job.ServicesRequested = []byte("{}")
 	}
 
+	teamIDs := job.TeamIDs
+	if teamIDs == nil {
+		teamIDs = []int64{}
+	}
+
 	query := `
 		INSERT INTO jobs (
-			job_profile_id, team_id, name, email, phone_number, address, job_payout,
+			job_profile_id, team_ids, name, email, phone_number, address, job_payout,
 			scheduled_day, notes, customer_submitted_notes, services_requested, draft
 		)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
@@ -132,7 +139,7 @@ func (r *jobRepo) Create(ctx context.Context, job *model.Job) (int64, error) {
 		ctx,
 		query,
 		job.JobProfileID,
-		job.TeamID,
+		pq.Array(teamIDs),
 		job.Name,
 		job.Email,
 		job.PhoneNumber,
@@ -269,7 +276,7 @@ func (r *jobRepo) GetByWeekAndTeam(ctx context.Context, teamID int64, startDate 
 	query := fmt.Sprintf(`
 		SELECT %s
 		FROM jobs
-		WHERE team_id = $1
+		WHERE team_ids @> ARRAY[$1]::int[]
 		  AND scheduled_day >= $2
 		  AND scheduled_day <= $3
 		  AND draft = FALSE
@@ -302,7 +309,7 @@ func (r *jobRepo) GetNamesByDateRange(ctx context.Context, startDate time.Time, 
 	query := `
 		SELECT
 			id,
-			team_id,
+			team_ids,
 			name,
 			scheduled_day,
 			start_time,
@@ -327,7 +334,7 @@ func (r *jobRepo) GetNamesByDateRange(ctx context.Context, startDate time.Time, 
 		var item WeeklyJobItem
 		if err := rows.Scan(
 			&item.ID,
-			&item.TeamID,
+			pq.Array(&item.TeamIDs),
 			&item.Name,
 			&item.ScheduledDay,
 			&item.StartTime,
@@ -336,6 +343,9 @@ func (r *jobRepo) GetNamesByDateRange(ctx context.Context, startDate time.Time, 
 			pq.Array(&item.CompletionImages),
 		); err != nil {
 			return nil, fmt.Errorf("failed to scan weekly job item: %w", err)
+		}
+		if item.TeamIDs == nil {
+			item.TeamIDs = []int64{}
 		}
 		if item.CompletionImages == nil {
 			item.CompletionImages = []string{}
@@ -389,7 +399,7 @@ func (r *jobRepo) GetWeeklyHoursWorkedByTeam(
 		WHERE scheduled_day >= $1
 		  AND scheduled_day <= $2
 		  AND draft = FALSE
-		  AND team_id = $3
+		  AND team_ids @> ARRAY[$3]::int[]
 		  AND start_time IS NOT NULL
 		  AND end_time IS NOT NULL
 	`
@@ -447,7 +457,7 @@ func (r *jobRepo) GetWeeklyCountsByTeam(
 			COALESCE(COUNT(*) FILTER (WHERE end_time IS NOT NULL), 0)::int AS completed,
 			COALESCE(COUNT(*) FILTER (WHERE end_time IS NULL), 0)::int AS remaining
 		FROM jobs
-		WHERE team_id = $1
+		WHERE team_ids @> ARRAY[$1]::int[]
 		  AND scheduled_day >= $2
 		  AND scheduled_day <= $3
 		  AND draft = FALSE
@@ -562,7 +572,7 @@ func (r *jobRepo) SetEndTime(
 	return nil
 }
 
-// SetDraft marks a job as a draft by setting draft = TRUE
+// UnSetDraft marks a job as non-draft by setting draft = FALSE
 func (r *jobRepo) UnSetDraft(ctx context.Context, id int64) error {
 	query := `
 		UPDATE jobs
