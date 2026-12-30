@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"cerm-api/internal/dto"
+	"cerm-api/internal/enums"
 	"cerm-api/internal/model"
 )
 
@@ -18,8 +20,7 @@ type JobProfileRepository interface {
 	UpdateInProfileManagement(ctx context.Context, id int64, profile *model.JobProfile) error
 	GetAllApprovedWithLatestJob(
 		ctx context.Context,
-		limit int,
-		offset int,
+		query dto.ApprovedJobProfilesQuery,
 	) ([]JobProfileWithLastJob, int, error)
 	CountApprovedAndActive(ctx context.Context) (int, error)
 	GetUnapproved(ctx context.Context) ([]model.JobProfile, error)
@@ -221,12 +222,30 @@ func (r *postgresJobProfileRepo) GetByID(ctx context.Context, id int64) (*model.
 	return &p, nil
 }
 
+func approvedProfilesOrderBy(q dto.ApprovedJobProfilesQuery) string {
+	const activeFirst = "CASE WHEN COALESCE(jp.active, true) THEN 0 ELSE 1 END ASC"
+
+	switch q.SortBy {
+	case enums.SortByLastServiced:
+		if q.SortOrder == enums.SortOrderAsc {
+			return activeFirst + ", lj.scheduled_day ASC NULLS LAST, LOWER(jp.name) ASC, jp.id ASC"
+		}
+		return activeFirst + ", lj.scheduled_day DESC NULLS LAST, LOWER(jp.name) ASC, jp.id ASC"
+	default:
+		if q.SortOrder == enums.SortOrderDesc {
+			return activeFirst + ", LOWER(jp.name) DESC, jp.id DESC"
+		}
+		return activeFirst + ", LOWER(jp.name) ASC, jp.id ASC"
+	}
+}
+
 func (r *postgresJobProfileRepo) GetAllApprovedWithLatestJob(
 	ctx context.Context,
-	limit int,
-	offset int,
+	query dto.ApprovedJobProfilesQuery,
 ) ([]JobProfileWithLastJob, int, error) {
-	query := `
+	orderBy := approvedProfilesOrderBy(query)
+
+	sqlQuery := fmt.Sprintf(`
         WITH latest_jobs AS (
             SELECT DISTINCT ON (job_profile_id)
                    job_profile_id,
@@ -245,10 +264,10 @@ func (r *postgresJobProfileRepo) GetAllApprovedWithLatestJob(
         FROM job_profiles jp
         LEFT JOIN latest_jobs lj ON lj.job_profile_id = jp.id
         WHERE jp.approved = true
-        ORDER BY jp.created_at DESC, jp.id DESC
-        LIMIT $1 OFFSET $2`
+        ORDER BY %s
+        LIMIT $1 OFFSET $2`, orderBy)
 
-	rows, err := r.db.QueryContext(ctx, query, limit, offset)
+	rows, err := r.db.QueryContext(ctx, sqlQuery, query.Limit, query.Offset)
 	if err != nil {
 		return nil, 0, fmt.Errorf("failed to fetch approved job profiles with latest job: %w", err)
 	}

@@ -2,6 +2,11 @@ import { globalAction$, routeLoader$, z, zod$, server$ } from "@builder.io/qwik-
 
 const API_BASE = import.meta.env.PUBLIC_CERM_API_URL ?? "http://cerm-api:8080";
 
+const DEFAULT_SORT_BY: SortBy = "last_serviced";
+
+type SortBy = "name" | "last_serviced";
+type SortOrder = "asc" | "desc";
+
 export interface JobProfile {
   id: number;
   name: string;
@@ -54,19 +59,35 @@ export interface JobProfileHistoryEntry {
   [key: string]: any;
 }
 
+function parseSortParams(query: URLSearchParams): { sortBy: SortBy; sortOrder: SortOrder } {
+  const rawBy = query.get("sort_by")?.trim().toLowerCase();
+  const sortBy: SortBy = rawBy === "name" || rawBy === "last_serviced" ? rawBy : DEFAULT_SORT_BY;
+
+  const rawOrder = query.get("sort_order")?.trim().toLowerCase();
+  const fallbackOrder: SortOrder = sortBy === "name" ? "asc" : "desc";
+  const sortOrder: SortOrder =
+    rawOrder === "asc" || rawOrder === "desc" ? rawOrder : fallbackOrder;
+
+  return { sortBy, sortOrder };
+}
+
 export const useApprovedProfiles = routeLoader$(async ({ cookie, query, redirect }) => {
   const token = cookie.get("cerm_token");
-
   if (!token) {
     throw redirect(302, "/");
   }
 
+  const { sortBy, sortOrder } = parseSortParams(query);
   const url = new URL(`${API_BASE}/api/job-profiles/approved`);
-  const limit = query.get("limit");
-  const offset = query.get("offset");
 
-  if (limit !== null) url.searchParams.set("limit", limit);
-  if (offset !== null) url.searchParams.set("offset", offset);
+  for (const [key, value] of [
+    ["limit", query.get("limit")],
+    ["offset", query.get("offset")],
+    ["sort_by", sortBy],
+    ["sort_order", sortOrder],
+  ] as const) {
+    if (value !== null) url.searchParams.set(key, value);
+  }
 
   try {
     const res = await fetch(url.toString(), {
@@ -84,6 +105,8 @@ export const useApprovedProfiles = routeLoader$(async ({ cookie, query, redirect
       totalCount: data.total_count ?? 0,
       limit: data.limit ?? 20,
       offset: data.offset ?? 0,
+      sortBy,
+      sortOrder,
     };
   } catch {
     throw redirect(302, "/");
