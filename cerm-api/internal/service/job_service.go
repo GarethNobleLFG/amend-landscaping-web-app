@@ -198,7 +198,7 @@ func (s *jobService) CreateJob(
 				if teamID <= 0 {
 					continue
 				}
-				emails, err := s.userService.GetEmailsByTeamID(ctx, teamID)
+				emails, err := s.userService.GetTeamLeadAndEmployeeEmailsByTeamID(ctx, teamID)
 				if err != nil {
 					log.Printf("Warning: failed to resolve team emails for job %d (team %d): %v", id, teamID, err)
 					continue
@@ -618,7 +618,7 @@ func (s *jobService) buildScheduleChangeEmailPayloads(
 			continue
 		}
 
-		emails, err := s.userService.GetEmailsByTeamID(ctx, teamID)
+		emails, err := s.userService.GetTeamLeadAndEmployeeEmailsByTeamID(ctx, teamID)
 		if err != nil {
 			log.Printf("Warning: failed to resolve team emails for job %d (team %d): %v", job.ID, teamID, err)
 			continue

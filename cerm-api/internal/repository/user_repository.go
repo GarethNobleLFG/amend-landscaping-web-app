@@ -21,7 +21,7 @@ type UserRepository interface {
 	FindByID(ctx context.Context, id string) (*model.User, error)
 	FindAll(ctx context.Context) ([]*model.User, error)
 	GetEmailsByRoles(ctx context.Context, roles ...string) ([]string, error)
-	GetEmailsByTeamID(ctx context.Context, teamID int64) ([]string, error)
+	GetTeamLeadAndEmployeeEmailsByTeamID(ctx context.Context, teamID int64) ([]string, error)
 	GetNamesAndRolesByTeamExcludingUser(ctx context.Context, teamID int, excludeUserID string) ([]UserNameRole, error)
 }
 
@@ -201,12 +201,13 @@ func (r *userRepository) GetEmailsByRoles(ctx context.Context, roles ...string) 
 	return emails, nil
 }
 
-func (r *userRepository) GetEmailsByTeamID(ctx context.Context, teamID int64) ([]string, error) {
+func (r *userRepository) GetTeamLeadAndEmployeeEmailsByTeamID(ctx context.Context, teamID int64) ([]string, error) {
 	query := `
 		SELECT email
 		FROM users
 		WHERE team_id = $1
 		  AND role <> 'INACTIVE'
+		  AND role <> 'ADMIN'
 		  AND email IS NOT NULL
 		  AND email <> ''
 		ORDER BY email ASC
