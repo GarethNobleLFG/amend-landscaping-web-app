@@ -207,6 +207,7 @@ func (r *userRepository) GetEmailsByTeamID(ctx context.Context, teamID int64) ([
 		FROM users
 		WHERE team_id = $1
 		  AND role <> 'INACTIVE'
+		  AND role <> 'ADMIN'
 		  AND email IS NOT NULL
 		  AND email <> ''
 		ORDER BY email ASC
