@@ -78,9 +78,9 @@ export default component$(() => {
       roles: ["ADMIN"],
     },
     {
-      id: "job-profiles",
-      label: "Job Profiles",
-      href: "/job-profiles/",
+      id: "client-database",
+      label: "Client Database",
+      href: "/client-database/",
       icon: IconChecklist,
       roles: ["ADMIN"],
     },
