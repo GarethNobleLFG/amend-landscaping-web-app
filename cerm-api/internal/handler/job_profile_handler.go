@@ -46,6 +46,20 @@ func (h *JobProfileHandler) Create(c *fiber.Ctx) error {
 	return c.Status(fiber.StatusCreated).JSON(profile)
 }
 
+// POST /api/job-profiles/copy
+func (h *JobProfileHandler) CreateCopy(c *fiber.Ctx) error {
+	var profile model.JobProfile
+	if err := c.BodyParser(&profile); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid request body"})
+	}
+
+	if err := h.service.CreateCopyJobProfile(c.UserContext(), &profile); err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
+	}
+
+	return c.Status(fiber.StatusCreated).JSON(profile)
+}
+
 // PUT /api/job-profiles/:id/intake-approval
 func (h *JobProfileHandler) IntakeApprovalUpdate(c *fiber.Ctx) error {
 	idStr := c.Params("id")

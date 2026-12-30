@@ -191,6 +191,59 @@ export const useCreateJobProfile = globalAction$(
   })
 );
 
+export const useCreateCopyJobProfile = globalAction$(
+  async (data, { fail, cookie }) => {
+    const token = cookie.get("cerm_token");
+    if (!token) return fail(401, { message: "Unauthorized" });
+
+    const payload = {
+      ...data,
+      email: data.email ?? "",
+      phone_number: data.phone_number ?? "",
+      active: Boolean(data.active),
+    };
+
+    try {
+      const res = await fetch(`${API_BASE}/api/job-profiles/copy`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token.value}`,
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const json = await res.json();
+
+      if (!res.ok) {
+        return fail(res.status, { message: json.error ?? "Failed to copy profile" });
+      }
+
+      return { success: true, profile: json };
+    } catch {
+      return fail(500, { message: "Network error. Please try again." });
+    }
+  },
+  zod$({
+    name: z.string().min(1, "Name is required"),
+    email: z.union([z.string().email("Invalid email address"), z.literal("")]).optional(),
+    phone_number: z.string().optional(),
+    address: z.string().min(1, "Address is required"),
+    city: z.string().min(1, "City is required"),
+    state: z.string().min(1, "State is required"),
+    zip: z.string().min(1, "Zip is required"),
+    active: z.boolean().optional(),
+    approved: z.boolean().optional(),
+    is_commercial: z.boolean().optional(),
+    services_requested: z.any().optional(),
+    referral_info: z.string().optional(),
+    description: z.string().optional(),
+    admin_notes: z.string().optional(),
+    job_payout: z.coerce.number().optional(),
+    schedule: z.string().optional(),
+  })
+);
+
 export const useIntakeApprovalUpdate = globalAction$(
   async (data, { fail, cookie }) => {
     const token = cookie.get("cerm_token");

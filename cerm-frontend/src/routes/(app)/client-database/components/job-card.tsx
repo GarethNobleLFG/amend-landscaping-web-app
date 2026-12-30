@@ -3,6 +3,7 @@ import type { JobProfile } from "../../../../hooks/job-profile-handling";
 import {
   IconEye,
   IconPencil,
+  IconCopy,
   IconTrash,
   IconHistory,
   IconLeaf,
@@ -27,6 +28,7 @@ interface JobCardProps {
   hasNoJobs?: boolean;
   onView$: PropFunction<(profile: JobProfile) => void>;
   onEdit$: PropFunction<(profile: JobProfile) => void>;
+  onCopy$?: PropFunction<(profile: JobProfile) => void>;
   onDelete$: PropFunction<(profile: JobProfile) => void>;
   onHistory$?: PropFunction<(profile: JobProfile) => void>;
 }
@@ -52,7 +54,7 @@ const ServiceGlyph = component$<{ visualKey: ServiceVisualKey; title: string }>(
 });
 
 export const JobCard = component$<JobCardProps>(
-  ({ profile, daysSinceLastJob, hasNoJobs, onView$, onEdit$, onDelete$, onHistory$ }) => {
+  ({ profile, daysSinceLastJob, hasNoJobs, onView$, onEdit$, onCopy$, onDelete$, onHistory$ }) => {
     const isInactive = !profile.active;
     const showNoJobsBadge = !isInactive && Boolean(hasNoJobs);
     const showDaysBadge =
@@ -125,6 +127,18 @@ export const JobCard = component$<JobCardProps>(
           >
             <IconPencil class="w-4 h-4" />
           </button>
+
+          {onCopy$ && (
+            <button
+              type="button"
+              onClick$={() => onCopy$(profile)}
+              class="p-2 rounded-lg bg-white text-gray-600 hover:text-indigo-600 hover:bg-indigo-50 transition-all cursor-pointer"
+              title="Copy Profile"
+              aria-label="Copy Profile"
+            >
+              <IconCopy class="w-4 h-4" />
+            </button>
+          )}
 
           <button
             type="button"

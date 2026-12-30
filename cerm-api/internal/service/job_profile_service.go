@@ -17,6 +17,7 @@ import (
 
 type JobProfileService interface {
 	CreateJobProfile(ctx context.Context, profile *model.JobProfile) error
+	CreateCopyJobProfile(ctx context.Context, profile *model.JobProfile) error
 	GetJobProfileByID(ctx context.Context, id int64) (*model.JobProfile, error)
 	IntakeApprovalUpdate(ctx context.Context, id int64, profile *model.JobProfile, customMessage string) error
 	UpdateInProfileManagement(ctx context.Context, id int64, profile *model.JobProfile) error
@@ -72,6 +73,18 @@ func (s *jobProfileService) CreateJobProfile(ctx context.Context, profile *model
 		return errors.New("name is required fields")
 	}
 	return s.repo.Create(ctx, profile)
+}
+
+func (s *jobProfileService) CreateCopyJobProfile(ctx context.Context, profile *model.JobProfile) error {
+	if profile == nil {
+		return errors.New("job profile is required")
+	}
+
+	copyProfile := *profile
+	copyProfile.ID = 0
+	copyProfile.Name = strings.TrimSpace(profile.Name) + " Copy"
+
+	return s.CreateJobProfile(ctx, &copyProfile)
 }
 
 func (s *jobProfileService) IntakeApprovalUpdate(

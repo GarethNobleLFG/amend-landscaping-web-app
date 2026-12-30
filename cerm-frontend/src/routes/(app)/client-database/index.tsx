@@ -3,6 +3,7 @@ import { DocumentHead, useLocation, useNavigate } from "@builder.io/qwik-city";
 import {
   useApprovedProfiles,
   useCreateJobProfile,
+  useCreateCopyJobProfile,
   useUpdateInProfileManagement,
   useDeleteJobProfile,
   useGetJobProfileHistory,
@@ -25,6 +26,7 @@ import { JobHistoryModal } from "./components/job-history-modal";
 export {
   useApprovedProfiles,
   useCreateJobProfile,
+  useCreateCopyJobProfile,
   useUpdateInProfileManagement,
   useDeleteJobProfile,
   useGetJobProfileHistory,
@@ -37,6 +39,7 @@ export default component$(() => {
   const profilesSignal = useApprovedProfiles();
   const servicesSignal = useAmendServices();
   const createAction = useCreateJobProfile();
+  const createCopyAction = useCreateCopyJobProfile();
   const updateProfileManagementAction = useUpdateInProfileManagement();
   const deleteAction = useDeleteJobProfile();
   const getHistoryAction = useGetJobProfileHistory();
@@ -193,6 +196,50 @@ export default component$(() => {
     return res;
   });
 
+  const handleCopyProfile = $(async (profile: JobProfile) => {
+    notify.loading(`Copying ${profile.name}...`);
+
+    try {
+      const res = await createCopyAction.submit({
+        name: profile.name,
+        email: profile.email ?? "",
+        phone_number: profile.phone_number ?? "",
+        address: profile.address,
+        city: profile.city,
+        state: profile.state,
+        zip: profile.zip,
+        active: profile.active,
+        approved: true,
+        is_commercial: Boolean(profile.is_commercial),
+        services_requested: profile.services_requested,
+        referral_info: profile.referral_info ?? undefined,
+        description: profile.description ?? undefined,
+        admin_notes: profile.admin_notes ?? undefined,
+        job_payout: profile.job_payout ?? undefined,
+        schedule: profile.schedule ?? undefined,
+      });
+
+      const isOk = res?.status === 200 || res?.status === 201 || res?.value?.success;
+
+      if (isOk) {
+        notify.success("Client profile copied successfully!");
+        if (searchQuery.value.trim()) {
+          await runSearch(searchQuery.value, activeTab.value, searchLimit.value, searchOffset.value);
+        } else {
+          nav(`${loc.url.pathname}${loc.url.search}`, {
+            replaceState: true,
+            forceReload: true,
+          });
+        }
+      } else {
+        notify.error(res?.value?.message || "Failed to copy client profile.");
+      }
+    } catch (err) {
+      console.error(err);
+      notify.error("An unexpected error occurred while copying the profile.");
+    }
+  });
+
   const handleEditSubmit = $(async () => {
     if (!editFormData.value.id) return { status: 400, success: false };
     const res = await updateProfileManagementAction.submit({
@@ -335,6 +382,7 @@ export default component$(() => {
               hasNoJobs={has_no_jobs}
               onView$={openViewModal}
               onEdit$={openEditModal}
+              onCopy$={handleCopyProfile}
               onDelete$={openDeleteModal}
               onHistory$={openHistoryModal}
             />
