@@ -82,8 +82,9 @@ export default component$(() => {
 
   const filteredJobs = useComputed$<WeeklyJob[]>(() => {
     const jobs = Array.isArray(currentWeekJobs.value) ? currentWeekJobs.value : [];
-    if (selectedTeamId.value === null) return jobs;
-    return jobs.filter((job) => job.team_id === selectedTeamId.value);
+    const teamId = selectedTeamId.value;
+    if (teamId === null) return jobs;
+    return jobs.filter((job) => Array.isArray(job.team_ids) && job.team_ids.includes(teamId));
   });
 
   const weeklyJobCounts = useComputed$(() => ({
