@@ -52,8 +52,6 @@ export const CreateModal = component$<CreateModalProps>(({ formData, availableSe
 
         const missingFields: string[] = [];
         if (!name) missingFields.push(isCommercial ? "Company Name" : "Name");
-        if (!email) missingFields.push(isCommercial ? "Company Contact Email" : "Email");
-        if (!phoneNumber) missingFields.push(isCommercial ? "Business Phone" : "Phone Number");
         if (!address) missingFields.push(isCommercial ? "Facility / Service Address" : "Address");
         if (!city) missingFields.push("City");
         if (!state) missingFields.push("State");
@@ -61,11 +59,6 @@ export const CreateModal = component$<CreateModalProps>(({ formData, availableSe
 
         if (missingFields.length > 0) {
             errorMessage.value = `Please fill out all required fields: ${missingFields.join(", ")}.`;
-            return;
-        }
-
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            errorMessage.value = "Please enter a valid email address.";
             return;
         }
 
@@ -197,11 +190,10 @@ export const CreateModal = component$<CreateModalProps>(({ formData, availableSe
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-gray-500 mb-1">
-                                    {isCommercial ? "Company Contact Email *" : "Email *"}
+                                    {isCommercial ? "Company Contact Email" : "Email"}
                                 </label>
                                 <input
                                     type="email"
-                                    required
                                     value={formData.value.email || ""}
                                     placeholder="Enter email"
                                     onInput$={(e) => (formData.value = { ...formData.value, email: (e.target as HTMLInputElement).value })}
@@ -210,11 +202,10 @@ export const CreateModal = component$<CreateModalProps>(({ formData, availableSe
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-gray-500 mb-1">
-                                    {isCommercial ? "Business Phone *" : "Phone Number *"}
+                                    {isCommercial ? "Business Phone" : "Phone Number"}
                                 </label>
                                 <input
                                     type="text"
-                                    required
                                     maxLength={18}
                                     value={formData.value.phone_number || ""}
                                     placeholder="+1 (555) 000-0000"

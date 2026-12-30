@@ -296,7 +296,7 @@ export const IconServiceDefault = component$((props: { class?: string }) => (
   </svg>
 ));
 
-export const IconMulchRock = component$((props: { class?: string }) => (
+export const IconShovel = component$((props: { class?: string }) => (
   <svg
     class={props.class || "w-5 h-5"}
     fill="none"
@@ -306,7 +306,13 @@ export const IconMulchRock = component$((props: { class?: string }) => (
     stroke-linejoin="round"
     viewBox="0 0 24 24"
   >
-    <path d="M5.5 19.5 3 15l2.5-6.5L11.5 5l6 1.5L21 12l-1.5 7.5Z" />
+    {/* D-grip handle */}
+    <path d="M17.5 3.5 20.5 6.5" />
+    <path d="M16 5l3 3" />
+    {/* Shaft */}
+    <path d="m18.2 5.8-8.7 8.7" />
+    {/* Spade blade */}
+    <path d="M11.2 12.8 6.5 14l-2 5.5L9 24l5.5-2 1.2-4.7Z" transform="translate(0 -4.5)" />
   </svg>
 ));
 

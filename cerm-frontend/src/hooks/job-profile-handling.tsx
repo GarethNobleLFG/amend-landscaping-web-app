@@ -173,8 +173,8 @@ export const useCreateJobProfile = globalAction$(
   },
   zod$({
     name: z.string().min(1, "Name is required"),
-    email: z.string().email("Invalid email address"),
-    phone_number: z.string().min(1, "Phone number is required"),
+    email: z.union([z.string().email("Invalid email address"), z.literal("")]).optional(),
+    phone_number: z.string().optional(),
     address: z.string().min(1, "Address is required"),
     city: z.string().min(1, "City is required"),
     state: z.string().min(1, "State is required"),

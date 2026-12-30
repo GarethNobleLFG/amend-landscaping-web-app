@@ -246,9 +246,8 @@ export default component$(() => {
   const totalCount = paginated?.totalCount ?? 0;
   const limit = paginated?.limit ?? 20;
   const offset = paginated?.offset ?? 0;
-  const activeSortValue: SortOptionValue = `${paginated?.sortBy ?? "last_serviced"}:${
-    paginated?.sortOrder ?? "desc"
-  }` as SortOptionValue;
+  const activeSortValue: SortOptionValue = `${paginated?.sortBy ?? "last_serviced"}:${paginated?.sortOrder ?? "desc"
+    }` as SortOptionValue;
 
   const availableServices = servicesSignal.value || [];
   const isSearchActive = searchQuery.value.trim().length > 0;

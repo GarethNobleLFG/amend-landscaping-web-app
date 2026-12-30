@@ -8,12 +8,12 @@ import {
   IconLeaf,
   IconSnowflake,
   IconLawnMower,
-  IconMulchRock,
   IconBushTrim,
   IconJunkRemoval,
   IconWeedRemoval,
   IconSeasonalCleanup,
   IconServiceDefault,
+  IconShovel,
 } from "../../../../components/ui/icons";
 import {
   extractProfileServiceTags,
@@ -41,7 +41,7 @@ const ServiceGlyph = component$<{ visualKey: ServiceVisualKey; title: string }>(
       {props.visualKey === "leaf_removal" && <IconLeaf class="w-5 h-5 shrink-0" />}
       {props.visualKey === "snow_removal" && <IconSnowflake class="w-5 h-5 shrink-0" />}
       {props.visualKey === "lawn_mower" && <IconLawnMower class="w-5 h-5 shrink-0" />}
-      {props.visualKey === "mulch_rock" && <IconMulchRock class="w-5 h-5 shrink-0" />}
+      {props.visualKey === "landscaping" && <IconShovel class="w-5 h-5 shrink-0" />}
       {props.visualKey === "bush_trimming" && <IconBushTrim class="w-5 h-5 shrink-0" />}
       {props.visualKey === "junk_removal" && <IconJunkRemoval class="w-5 h-5 shrink-0" />}
       {props.visualKey === "weed_removal" && <IconWeedRemoval class="w-5 h-5 shrink-0" />}

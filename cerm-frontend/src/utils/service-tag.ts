@@ -2,7 +2,7 @@ export type ServiceVisualKey =
   | "leaf_removal"
   | "snow_removal"
   | "lawn_mower"
-  | "mulch_rock"
+  | "landscaping"
   | "bush_trimming"
   | "junk_removal"
   | "weed_removal"
@@ -32,8 +32,8 @@ export const SERVICE_FILTER_OPTIONS: readonly ServiceVisualMeta[] = [
     badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
   },
   {
-    key: "mulch_rock",
-    label: "Mulch & Garden Rock Installation",
+    key: "landscaping",
+    label: "Landscaping",
     badgeClass: "bg-stone-100 text-stone-700 border-stone-200",
   },
   {
@@ -81,8 +81,17 @@ export function resolveServiceVisualKey(serviceType?: string | null): ServiceVis
   if (normalized.includes("snow") || normalized.includes("plow") || normalized.includes("ice")) {
     return "snow_removal";
   }
-  if (normalized.includes("mulch") || normalized.includes("rock") || normalized.includes("gravel")) {
-    return "mulch_rock";
+  if (
+    normalized.includes("landscap") ||
+    normalized.includes("mulch") ||
+    normalized.includes("rock") ||
+    normalized.includes("gravel") ||
+    normalized.includes("shovel") ||
+    normalized.includes("garden") ||
+    normalized.includes("bed") ||
+    normalized.includes("plant")
+  ) {
+    return "landscaping";
   }
   if (
     normalized.includes("bush") ||
