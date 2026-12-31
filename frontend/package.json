@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "lint": "eslint .",
-    "preview": "vite preview"
+    "start": "vite build && node server.js",
+    "serve": "node server.js"
   },
   "dependencies": {
     "framer-motion": "^12.39.0",
