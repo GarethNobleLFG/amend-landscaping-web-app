@@ -38,12 +38,13 @@ jobs:
         run: |
           API_URL=$(gcloud run services describe amend-api-${{ env.ENV }} --region ${{ env.REGION }} --format 'value(status.url)')
           IMAGE_NAME=${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/frontend:${{ env.ENV }}-${{ github.sha }}
-          
+
           docker build -t $IMAGE_NAME \
             --build-arg VITE_API_BASE_URL=$API_URL \
             -f frontend/Dockerfile.prod ./frontend
           docker push $IMAGE_NAME
           echo "FE_IMAGE=$IMAGE_NAME" >> $GITHUB_ENV
+          echo "API_URL=$API_URL" >> $GITHUB_ENV
 
       - name: Deploy Frontend to Cloud Run
         uses: google-github-actions/deploy-cloudrun@v2
@@ -52,3 +53,5 @@ jobs:
           image: ${{ env.FE_IMAGE }}
           region: ${{ env.REGION }}
           flags: --allow-unauthenticated --port=80
+          env_vars: |
+            VITE_API_BASE_URL=${{ env.API_URL }}
