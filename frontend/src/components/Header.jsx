@@ -60,11 +60,20 @@ const Header = ({ showNav = true, showBackToHome = false }) => {
                 onClick={handleLogoClick}
                 className="flex items-center gap-2 text-2xl font-black text-[var(--color-primary-800)] tracking-tight cursor-pointer"
             >
-                <img
-                    src="/logo.webp"
-                    loading="lazy"
-                    alt="Amend Landscaping Logo"
-                    className="h-12 md:h-16 w-auto object-contain -mt-1"
+                <span
+                    role="img"
+                    aria-label="Amend Landscaping Logo"
+                    className="h-12 md:h-16 aspect-[3/2] -mt-1 inline-block bg-[var(--color-primary-800)] transition-colors"
+                    style={{
+                        WebkitMaskImage: 'url(/logo.webp)',
+                        maskImage: 'url(/logo.webp)',
+                        WebkitMaskRepeat: 'no-repeat',
+                        maskRepeat: 'no-repeat',
+                        WebkitMaskPosition: 'center',
+                        maskPosition: 'center',
+                        WebkitMaskSize: 'contain',
+                        maskSize: 'contain',
+                    }}
                 />
                 <span className="hidden md:inline">Amend</span>
                 <span className="text-gray-900 hidden md:inline">Landscaping</span>
