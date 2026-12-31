@@ -11,11 +11,20 @@ const Footer = () => {
                     {/* Brand */}
                     <div>
                         <h3 className="text-xl md:text-2xl font-extrabold text-[var(--color-primary-700)] tracking-tight flex items-center justify-center md:justify-start gap-2">
-                            <img
-                                src="/logo.webp"
-                                loading="lazy"
-                                alt="Amend Landscaping Logo"
-                                className="h-12 md:h-16 w-auto object-contain -mt-1"
+                            <span
+                                role="img"
+                                aria-label="Amend Landscaping Logo"
+                                className="h-12 md:h-16 aspect-[3/2] -mt-1 inline-block bg-[var(--color-primary-700)] transition-colors"
+                                style={{
+                                    WebkitMaskImage: 'url(/logo.webp)',
+                                    maskImage: 'url(/logo.webp)',
+                                    WebkitMaskRepeat: 'no-repeat',
+                                    maskRepeat: 'no-repeat',
+                                    WebkitMaskPosition: 'center',
+                                    maskPosition: 'center',
+                                    WebkitMaskSize: 'contain',
+                                    maskSize: 'contain',
+                                }}
                             />
                             Amend
                             <span className="text-gray-800">Landscaping LLC</span>
