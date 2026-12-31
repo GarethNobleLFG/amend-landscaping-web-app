@@ -36,7 +36,6 @@ export const ViewModal = component$<ViewModalProps>(({
   const errorMessage = useSignal("");
   const isMarkCompleteOpen = useSignal(false);
   const notify = useNotification();
-  const truncatedTooltipId = useSignal<number | null>(null);
 
   const isDraft = Boolean(job.draft);
   const isCompleted = Boolean(job.end_time);
