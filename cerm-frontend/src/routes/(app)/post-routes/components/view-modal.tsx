@@ -173,8 +173,8 @@ export const ViewModal = component$<ViewModalProps>(({
               </div>
             )}
 
-            {/* Header with Name & Team Color/Schedule Badge */}
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-100 pr-8">
+            {/* Header with Name & Schedule Badge */}
+            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-slate-100 pr-8">
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
                   <span class="text-xs font-bold uppercase tracking-wider text-gray-400">
@@ -192,55 +192,29 @@ export const ViewModal = component$<ViewModalProps>(({
                   </h3>
                 </div>
               </div>
-              <div class="flex items-center gap-2 shrink-0">
-                <div class="flex items-center gap-1.5 max-w-[220px] sm:max-w-[240px] min-w-0">
-                  {assignedTeams.length > 0 ? (
-                    assignedTeams.map((team) => (
-                      <div
-                        key={team.id}
-                        class="relative flex min-w-0 flex-1 max-w-fit"
-                        onMouseEnter$={(_, el) => {
-                          const textEl = el.querySelector("[data-truncate-text]");
-                          if (textEl && textEl.scrollWidth > textEl.clientWidth) {
-                            truncatedTooltipId.value = team.id;
-                          }
-                        }}
-                        onMouseLeave$={() => {
-                          if (truncatedTooltipId.value === team.id) {
-                            truncatedTooltipId.value = null;
-                          }
-                        }}
-                      >
-                        <span
-                          class="inline-flex items-center px-2.5 py-1 text-xs font-bold rounded-full text-white shadow-xs min-w-0 w-full"
-                          style={{ backgroundColor: team.color }}
-                        >
-                          <span data-truncate-text class="truncate">
-                            {team.name}
-                          </span>
-                        </span>
 
-                        {truncatedTooltipId.value === team.id && (
-                          <div
-                            role="tooltip"
-                            class="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 z-50 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-semibold whitespace-nowrap shadow-lg"
-                          >
-                            {team.name}
-                            <div class="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-900" />
-                          </div>
-                        )}
-                      </div>
-                    ))
-                  ) : (
-                    <span class="inline-flex items-center px-3 py-1 text-xs font-bold rounded-full bg-slate-200 text-slate-700 shadow-xs whitespace-nowrap">
-                      Unassigned
-                    </span>
-                  )}
-                </div>
-                <span class="inline-flex items-center px-3 py-1 text-xs font-bold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60 shadow-xs whitespace-nowrap shrink-0">
-                  {job.scheduled_day ? new Date(job.scheduled_day).toLocaleDateString() : "N/A"}
+              <span class="inline-flex items-center px-3 py-1 text-xs font-bold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60 shadow-xs whitespace-nowrap shrink-0 self-start">
+                {job.scheduled_day ? new Date(job.scheduled_day).toLocaleDateString() : "N/A"}
+              </span>
+            </div>
+
+            {/* Team Badges directly beneath the header divider */}
+            <div class="flex flex-wrap items-center gap-1.5 mt-3 mb-6">
+              {assignedTeams.length > 0 ? (
+                assignedTeams.map((team) => (
+                  <span
+                    key={team.id}
+                    class="inline-flex items-center px-3 py-1 text-xs font-bold rounded-full text-white shadow-xs whitespace-nowrap"
+                    style={{ backgroundColor: team.color }}
+                  >
+                    {team.name}
+                  </span>
+                ))
+              ) : (
+                <span class="inline-flex items-center px-3 py-1 text-xs font-bold rounded-full bg-slate-200 text-slate-700 shadow-xs whitespace-nowrap">
+                  Unassigned
                 </span>
-              </div>
+              )}
             </div>
 
             {isDraft && (
